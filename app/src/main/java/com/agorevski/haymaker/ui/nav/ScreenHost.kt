@@ -51,5 +51,9 @@ fun ScreenHost(nav: Navigator, onExit: () -> Unit) {
         Screen.Arcade -> ComingSoonScreen("ARCADE", "Endless gauntlet with high scores.", back)
         Screen.Training -> ComingSoonScreen("TRAINING GYM", "Drills, heavy bag, reaction & recognition tests.", back)
         Screen.Customize -> ComingSoonScreen("CUSTOMIZE", "Choose your archetype, trunks, gloves and more.", back)
+        Screen.Fight -> ComingSoonScreen("FIGHT", "Fight screen.", back)
+        Screen.FightResult -> ComingSoonScreen("RESULT", "Fight result.", back)
+        Screen.HighScores -> ComingSoonScreen("HIGH SCORES", "Arcade records.", back)
+        Screen.RecognitionTest -> ComingSoonScreen("RECOGNITION TEST", "Movement recognition test.", back)
     }
 }

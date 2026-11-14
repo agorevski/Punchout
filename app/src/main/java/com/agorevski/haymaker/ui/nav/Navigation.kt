@@ -23,10 +23,14 @@ sealed class Screen(val route: String, val usesCamera: Boolean = false) {
     data object Arcade : Screen("arcade")
     data object Training : Screen("training", usesCamera = true)
     data object Customize : Screen("customize")
+    data object Fight : Screen("fight", usesCamera = true)          // owned by fight-screen work
+    data object FightResult : Screen("result")                      // owned by fight-screen work
+    data object HighScores : Screen("highscores")                   // owned by menus work
+    data object RecognitionTest : Screen("rectest", usesCamera = true) // owned by menus work
 
     companion object {
         val all: List<Screen> by lazy {
-            listOf(Title, Permission, Profiles, MainMenu, Calibration, Diagnostics, Settings, Career, Arcade, Training, Customize)
+            listOf(Title, Permission, Profiles, MainMenu, Calibration, Diagnostics, Settings, Career, Arcade, Training, Customize, Fight, FightResult, HighScores, RecognitionTest)
         }
         fun fromRoute(route: String?): Screen? = all.firstOrNull { it.route.equals(route, ignoreCase = true) }
     }
