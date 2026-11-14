@@ -5,6 +5,21 @@ import android.net.Uri
 import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.size
+import androidx.compose.ui.graphics.graphicsLayer
+import com.agorevski.haymaker.game.PlayerArchetypes
+import com.agorevski.haymaker.ui.art.Portrait
+import com.agorevski.haymaker.ui.components.ApplyOrientationPreference
+import com.agorevski.haymaker.ui.components.BlinkingText
+import com.agorevski.haymaker.ui.components.RetroDialog
+import com.agorevski.haymaker.ui.components.SectionTitle
+import com.agorevski.haymaker.ui.modes.blurb
+import com.agorevski.haymaker.ui.modes.lookOf
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
@@ -69,12 +84,20 @@ import com.agorevski.haymaker.ui.theme.Retro
 fun PixelImage.toImageBitmap(): ImageBitmap =
     android.graphics.Bitmap.createBitmap(pixels, width, height, android.graphics.Bitmap.Config.ARGB_8888).asImageBitmap()
 
-/** Pixel-art logo from :pixelart when available, else big text. */
+/** Animated pixel-art logo from :pixelart (gentle bob + periodic punch-in), else big text. */
 @Composable
-fun Logo(modifier: Modifier = Modifier) {
+fun Logo(modifier: Modifier = Modifier, animated: Boolean = true) {
     val logo = remember { (Modules.logo(192, 64) as? Modules.Result.Ok)?.value?.let { runCatching { it.toImageBitmap() }.getOrNull() } }
+    val t by rememberInfiniteTransition(label = "logo").animateFloat(0f, 1f, infiniteRepeatable(tween(2400, easing = LinearEasing)), label = "t")
+    val bob = if (animated) kotlin.math.sin(t * 2 * Math.PI).toFloat() * 4f else 0f
+    // Punch-in "pop" during the first 12% of each cycle.
+    val pop = if (animated && t < 0.12f) 1f + 0.06f * kotlin.math.sin(t / 0.12f * Math.PI).toFloat() else 1f
     if (logo != null) {
-        Image(logo, "Haymaker", modifier.widthIn(max = 520.dp).fillMaxWidth(), contentScale = ContentScale.FillWidth, filterQuality = FilterQuality.None)
+        Image(
+            logo, "Haymaker",
+            modifier.widthIn(max = 520.dp).fillMaxWidth().graphicsLayer { translationY = bob * density; scaleX = pop; scaleY = pop; rotationZ = if (animated) -1.5f + bob * 0.2f else 0f },
+            contentScale = ContentScale.FillWidth, filterQuality = FilterQuality.None,
+        )
     } else {
         Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
             Text("HAYMAKER", color = Retro.Red, style = MaterialTheme.typography.displayLarge)
@@ -86,6 +109,7 @@ fun Logo(modifier: Modifier = Modifier) {
 @Composable
 fun TitleScreen(onStart: () -> Unit) {
     val ctx = LocalContext.current
+    ApplyOrientationPreference()
     LaunchedEffect(Unit) { ctx.app.audio.playMusic(MusicTrack.INTRO) }
     val blink by rememberInfiniteTransition(label = "blink").animateFloat(
         1f, 0f, infiniteRepeatable(tween(600), RepeatMode.Reverse), label = "blinkA",
@@ -158,36 +182,126 @@ fun MainMenuScreen(onNavigate: (Screen) -> Unit) {
     val index by app.profiles.index.collectAsState()
     val active = index.profiles.firstOrNull { it.id == index.activeId }
     val calibrated = remember(index) { app.activeCalibration()?.calibrated == true }
+    val gp = remember(index) { app.gameProfiles.loadActive() }
+    var privacy by remember { mutableStateOf(false) }
+    ApplyOrientationPreference()
     LaunchedEffect(Unit) { app.audio.playMusic(MusicTrack.MENU) }
     val go: (Screen) -> Unit = { app.audio.playSfx(Sfx.MENU_SELECT); app.haptics.click(); onNavigate(it) }
     data class Entry(val label: String, val sub: String, val screen: Screen, val color: androidx.compose.ui.graphics.Color)
     val entries = listOf(
-        Entry("CAREER", "Fight for the belt", Screen.Career, Retro.Red),
-        Entry("ARCADE", "Gauntlet & high scores", Screen.Arcade, Retro.Red),
-        Entry("TRAINING GYM", "Drills & recognition tests", Screen.Training, Retro.Yellow),
+        Entry("CAREER", gp?.let { "Record ${it.career.wins}-${it.career.losses}-${it.career.draws}" } ?: "Fight for the belt", Screen.Career, Retro.Red),
+        Entry("ARCADE", gp?.arcade?.bestScore?.takeIf { it > 0 }?.let { "Best %,d".format(it) } ?: "Endless gauntlet", Screen.Arcade, Retro.Red),
+        Entry("TRAINING GYM", "Drills, sparring, tests", Screen.Training, Retro.Yellow),
         Entry("CUSTOMIZE", "Your boxer's look", Screen.Customize, Retro.Yellow),
-        Entry("CALIBRATE", if (calibrated) "Calibrated - tap to redo" else "Needed before fighting!", Screen.Calibration, if (calibrated) Retro.Green else Retro.Cyan),
+        Entry("HIGH SCORES", "Records & achievements", Screen.HighScores, Retro.Yellow),
         Entry("PROFILES", "Switch / create player", Screen.Profiles, Retro.Cyan),
-        Entry("SETTINGS", "Difficulty, audio, camera", Screen.Settings, Retro.Cyan),
+        Entry("SETTINGS", "Difficulty, audio, display", Screen.Settings, Retro.Cyan),
+        Entry("CALIBRATE", if (calibrated) "Calibrated - tap to redo" else "Needed before fighting!", Screen.Calibration, if (calibrated) Retro.Green else Retro.Cyan),
         Entry("DIAGNOSTICS", "Tracking & performance", Screen.Diagnostics, Retro.Grey),
     )
-    Box(Modifier.fillMaxSize().background(Retro.Background).safeDrawingPadding()) {
-        LazyVerticalGrid(
-            columns = GridCells.Adaptive(minSize = 280.dp),
-            modifier = Modifier.fillMaxSize().padding(horizontal = 12.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalArrangement = Arrangement.spacedBy(6.dp),
+    val profileCard = @Composable { m: Modifier ->
+        Row(
+            m.background(Retro.Panel).border(2.dp, Retro.PanelLight).clickable { go(Screen.Profiles) }.padding(8.dp),
+            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            item(span = { GridItemSpan(maxLineSpan) }) {
-                Column(Modifier.fillMaxWidth().padding(vertical = 16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                    Logo()
-                    Spacer(Modifier.height(10.dp))
-                    Text("PLAYER: ${active?.name ?: "-"}", color = Retro.White, style = MaterialTheme.typography.bodyMedium)
+            val look = remember(gp) { lookOf(gp) }
+            Portrait(look, Modifier.size(48.dp))
+            Column(Modifier.weight(1f)) {
+                Text(active?.name ?: "NO PROFILE", color = Retro.Yellow, style = MaterialTheme.typography.bodyLarge)
+                Text(gp?.let { PlayerArchetypes.byId(it.archetypeId).name.uppercase() } ?: "Tap to create", color = Retro.Grey, style = MaterialTheme.typography.bodySmall)
+                gp?.career?.belts?.lastOrNull()?.let { Text(it.uppercase(), color = Retro.Cyan, style = MaterialTheme.typography.bodySmall) }
+            }
+        }
+    }
+    val warning = @Composable { m: Modifier ->
+        if (active != null && !calibrated) {
+            Row(
+                m.background(Retro.Red.copy(alpha = 0.18f)).border(2.dp, Retro.Red).clickable { go(Screen.Calibration) }.padding(8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                BlinkingText("! ", Retro.Red, MaterialTheme.typography.titleMedium)
+                Text("CALIBRATION NEEDED - tap to calibrate (30 s)", color = Retro.White, style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f))
+            }
+        }
+    }
+    val privacyLink = @Composable { m: Modifier ->
+        Text(
+            "PRIVACY: camera is processed on this device only - tap for details", color = Retro.Grey, style = MaterialTheme.typography.labelSmall,
+            textAlign = TextAlign.Center, modifier = m.clickable { app.audio.playSfx(Sfx.MENU_MOVE); privacy = true }.padding(8.dp),
+        )
+    }
+    Box(Modifier.fillMaxSize().background(Retro.Background).safeDrawingPadding()) {
+        BoxWithConstraints(Modifier.fillMaxSize()) {
+            val landscape = maxWidth > maxHeight
+            if (landscape) {
+                Row(Modifier.fillMaxSize().padding(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Column(Modifier.weight(0.9f).fillMaxHeight().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                        Spacer(Modifier.height(8.dp))
+                        Logo()
+                        profileCard(Modifier.fillMaxWidth())
+                        warning(Modifier.fillMaxWidth())
+                        privacyLink(Modifier.fillMaxWidth())
+                    }
+                    LazyVerticalGrid(
+                        columns = GridCells.Fixed(2), modifier = Modifier.weight(1.1f).fillMaxHeight(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp),
+                    ) {
+                        item(span = { GridItemSpan(maxLineSpan) }) { Spacer(Modifier.height(4.dp)) }
+                        items(entries) { e -> RetroButton(e.label, { go(e.screen) }, Modifier.fillMaxWidth(), color = e.color, subtitle = e.sub) }
+                    }
+                }
+            } else {
+                LazyVerticalGrid(
+                    columns = GridCells.Fixed(if (maxWidth > 560.dp) 3 else 2),
+                    modifier = Modifier.fillMaxSize().padding(horizontal = 12.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    item(span = { GridItemSpan(maxLineSpan) }) {
+                        Column(Modifier.fillMaxWidth().padding(top = 16.dp, bottom = 6.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Logo()
+                            profileCard(Modifier.fillMaxWidth())
+                            warning(Modifier.fillMaxWidth())
+                        }
+                    }
+                    items(entries) { e -> RetroButton(e.label, { go(e.screen) }, Modifier.fillMaxWidth(), color = e.color, subtitle = e.sub) }
+                    item(span = { GridItemSpan(maxLineSpan) }) { NextBoutShowcase(gp, Modifier.fillMaxWidth().height(190.dp).padding(top = 8.dp)) { go(Screen.Career) } }
+                    item(span = { GridItemSpan(maxLineSpan) }) { privacyLink(Modifier.fillMaxWidth()) }
                 }
             }
-            items(entries) { e ->
-                RetroButton(e.label, { go(e.screen) }, Modifier.fillMaxWidth(), color = e.color, subtitle = e.sub)
-            }
+        }
+        if (privacy) PrivacyDialog { privacy = false }
+    }
+}
+
+/** "YOU vs NEXT OPPONENT" teaser with animated sprites. */
+@Composable
+private fun NextBoutShowcase(gp: com.agorevski.haymaker.game.PlayerProfile?, modifier: Modifier, onClick: () -> Unit) {
+    val next = remember(gp) { gp?.let { com.agorevski.haymaker.game.Career.nextOpponent(it.career) } ?: com.agorevski.haymaker.game.Game.roster.first() }
+    val look = remember(gp) { lookOf(gp) }
+    Row(modifier.clickable(onClick = onClick), verticalAlignment = Alignment.CenterVertically) {
+        com.agorevski.haymaker.ui.art.AnimatedOpponent(look, com.agorevski.haymaker.pixelart.OpponentPose.IDLE, Modifier.weight(1f).fillMaxHeight(), fps = 5f)
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            Text("NEXT BOUT", color = Retro.Grey, style = MaterialTheme.typography.labelSmall)
+            BlinkingText("VS", Retro.Red, MaterialTheme.typography.headlineMedium)
+            Text(next.name.uppercase(), color = Retro.Yellow, style = MaterialTheme.typography.labelSmall, textAlign = TextAlign.Center, modifier = Modifier.widthIn(max = 120.dp))
+        }
+        com.agorevski.haymaker.ui.art.AnimatedOpponent(next.look, com.agorevski.haymaker.pixelart.OpponentPose.TAUNT, Modifier.weight(1f).fillMaxHeight(), fps = 4f)
+    }
+}
+
+const val PRIVACY_TEXT = "Haymaker uses the front camera only to track your body pose while you calibrate, train and fight.\n\n" +
+    "* All processing (MediaPipe pose model) runs on this device.\n* No video or images are recorded or saved.\n" +
+    "* Nothing is uploaded - the app has no internet permission.\n* The camera is off in menus.\n\n" +
+    "Your profile stores only game progress, settings and body measurements from calibration (like arm reach), locally on this phone."
+
+@Composable
+fun PrivacyDialog(onDismiss: () -> Unit) {
+    RetroDialog(onDismiss, border = Retro.Green) {
+        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Text("PRIVACY", color = Retro.Green, style = MaterialTheme.typography.titleMedium)
+            Text(PRIVACY_TEXT, color = Retro.White, style = MaterialTheme.typography.bodySmall)
+            RetroButton("OK", onDismiss, Modifier.fillMaxWidth(), color = Retro.Green)
         }
     }
 }
@@ -204,30 +318,55 @@ fun ComingSoonScreen(title: String, description: String, onBack: () -> Unit) {
 }
 
 @Composable
-fun SettingsScreen(onBack: () -> Unit) {
+fun SettingsScreen(onBack: () -> Unit, onCalibrate: (() -> Unit)? = null) {
     val app = LocalContext.current.app
     val s by app.settings.settings.collectAsState()
+    var privacy by remember { mutableStateOf(false) }
     RetroScreen("SETTINGS", onBack) {
-        Column(
-            Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-        ) {
-            Column(Modifier.widthIn(max = 720.dp).fillMaxWidth()) {
+        BoxWithConstraints(Modifier.fillMaxSize()) {
+            val twoCol = maxWidth > 760.dp
+            val difficulty = Difficulty.entries.firstOrNull { it.name == s.difficulty } ?: Difficulty.NORMAL
+            val gameplay = @Composable {
+                SectionTitle("GAMEPLAY")
                 if (app.profiles.activeProfile() == null) {
                     Text("No active profile - settings won't be saved.", color = Retro.Red, style = MaterialTheme.typography.bodySmall)
                 }
-                RetroChoice("DIFFICULTY", Difficulty.entries.toList(), Difficulty.entries.firstOrNull { it.name == s.difficulty } ?: Difficulty.NORMAL,
-                    { it.name }, { d -> app.settings.update { it.copy(difficulty = d.name) } })
-                RetroToggle("SKELETON OVERLAY", s.showSkeleton, { v -> app.settings.update { it.copy(showSkeleton = v) } })
-                RetroToggle("HAPTICS", s.haptics, { v -> app.settings.update { it.copy(haptics = v) }; if (v) app.haptics.click() })
+                RetroChoice("DIFFICULTY", Difficulty.entries.toList(), difficulty, { it.name }, { d -> app.settings.update { it.copy(difficulty = d.name) }; app.audio.playSfx(Sfx.MENU_MOVE) })
+                Text(difficulty.blurb, color = Retro.Grey, style = MaterialTheme.typography.bodySmall)
+                RetroChoice("ROUND LENGTH", listOf(60, 90, 120, 180), s.roundLengthSec, { if (it % 60 == 0) "${it / 60} MIN" else "${it}s" }, { v -> app.settings.update { it.copy(roundLengthSec = v) } })
+                SectionTitle("AUDIO & FEEL", Retro.Cyan)
                 RetroSlider("MUSIC", s.musicVolume, { v -> app.settings.update { it.copy(musicVolume = v) } })
                 RetroSlider("SFX", s.sfxVolume, { v -> app.settings.update { it.copy(sfxVolume = v) }; app.audio.playSfx(Sfx.MENU_MOVE) })
+                RetroSlider("ANNOUNCER", s.announcerVolume, { v -> app.settings.update { it.copy(announcerVolume = v) } })
+                RetroToggle("HAPTICS", s.haptics, { v -> app.settings.update { it.copy(haptics = v) }; if (v) app.haptics.click() })
+            }
+            val display = @Composable {
+                SectionTitle("DISPLAY", Retro.Green)
+                RetroChoice("ORIENTATION", listOf("AUTO", "PORTRAIT", "LANDSCAPE"), s.orientation, { it }, { v -> app.settings.update { it.copy(orientation = v) } })
+                RetroToggle("SKELETON OVERLAY", s.showSkeleton, { v -> app.settings.update { it.copy(showSkeleton = v) } })
+                RetroToggle("EXTERNAL DISPLAY (TV/CAST)", s.externalDisplay, { v -> app.settings.update { it.copy(externalDisplay = v) } })
+                RetroToggle("REDUCE FLASHING", s.reduceFlashing, { v -> app.settings.update { it.copy(reduceFlashing = v) } })
+                RetroToggle("SHOW DEBUG METRICS", s.showDebugMetrics, { v -> app.settings.update { it.copy(showDebugMetrics = v) } })
+                SectionTitle("TRACKING", Retro.Yellow)
                 RetroChoice("POSE MODEL", ModelQuality.entries.toList(), s.modelQuality, { it.label }, { m -> app.settings.update { it.copy(modelQuality = m) } })
                 Text("FULL = more accurate, LITE = faster / cooler", color = Retro.Grey, style = MaterialTheme.typography.bodySmall)
                 RetroToggle("GPU INFERENCE", s.useGpu, { v -> app.settings.update { it.copy(useGpu = v) } })
                 RetroChoice("CAMERA RESOLUTION", CameraResolution.entries.toList(), s.cameraResolution, { it.label }, { r -> app.settings.update { it.copy(cameraResolution = r) } })
+                if (onCalibrate != null) RetroButton("RECALIBRATE", { app.audio.playSfx(Sfx.MENU_SELECT); onCalibrate() }, Modifier.fillMaxWidth(), color = Retro.Cyan)
+                RetroButton("PRIVACY STATEMENT", { privacy = true }, Modifier.fillMaxWidth(), color = Retro.Green, subtitle = "Camera stays on this device")
                 Spacer(Modifier.height(24.dp))
             }
+            if (twoCol) {
+                Row(Modifier.fillMaxSize().padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(24.dp)) {
+                    Column(Modifier.weight(1f).fillMaxHeight().verticalScroll(rememberScrollState())) { gameplay() }
+                    Column(Modifier.weight(1f).fillMaxHeight().verticalScroll(rememberScrollState())) { display() }
+                }
+            } else {
+                Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                    Column(Modifier.widthIn(max = 720.dp).fillMaxWidth()) { gameplay(); display() }
+                }
+            }
+            if (privacy) PrivacyDialog { privacy = false }
         }
     }
 }

@@ -17,6 +17,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.material3.MaterialTheme
@@ -33,6 +35,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.agorevski.haymaker.app
 import com.agorevski.haymaker.ui.theme.Retro
 
 /** Chunky pixel-style button with hard shadow. */
@@ -83,6 +86,8 @@ fun RetroScreen(
     actions: @Composable () -> Unit = {},
     content: @Composable () -> Unit,
 ) {
+    ApplyOrientationPreference()
+    val backCtx = androidx.compose.ui.platform.LocalContext.current
     Column(modifier.fillMaxSize().background(Retro.Background).safeDrawingPadding()) {
         Row(
             Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
@@ -92,7 +97,7 @@ fun RetroScreen(
             if (onBack != null) {
                 Text(
                     "< BACK", color = Retro.Cyan, style = MaterialTheme.typography.bodyLarge,
-                    modifier = Modifier.clickable(role = Role.Button, onClick = onBack).padding(8.dp),
+                    modifier = Modifier.clickable(role = Role.Button) { backCtx.app.audio.playSfx(com.agorevski.haymaker.audio.Sfx.MENU_BACK); onBack() }.padding(8.dp),
                 )
             }
             Text(title, color = Retro.Yellow, style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
@@ -118,7 +123,7 @@ fun <T> RetroChoice(label: String, options: List<T>, selected: T, name: (T) -> S
     Column(modifier.fillMaxWidth().padding(vertical = 8.dp)) {
         Text(label, color = Retro.White, style = MaterialTheme.typography.bodyLarge)
         Spacer(Modifier.height(6.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             for (o in options) {
                 val sel = o == selected
                 Text(

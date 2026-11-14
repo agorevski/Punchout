@@ -32,6 +32,14 @@ data class GameSettings(
     val minDetectionConfidence: Float = 0.5f,
     val minTrackingConfidence: Float = 0.5f,
     val minPresenceConfidence: Float = 0.5f,
+    val reduceFlashing: Boolean = false,
+    val showDebugMetrics: Boolean = false,
+    val externalDisplay: Boolean = true,
+    val announcerVolume: Float = 0.8f,
+    /** Round length used when menus build a FightConfig. */
+    val roundLengthSec: Int = 120,
+    /** Name of com.agorevski.haymaker.game.OrientationPref (AUTO/PORTRAIT/LANDSCAPE). */
+    val orientation: String = "AUTO",
 )
 
 /** Observable settings bound to the active profile; edits autosave. */

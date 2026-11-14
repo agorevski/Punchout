@@ -25,6 +25,8 @@ class AudioEngine {
     @Volatile var sfxVolume: Float = 0.9f
     /** Forwarded to MusicPlayer.intensity (0 calm .. 1 frantic). */
     @Volatile var intensity: Float = 0f
+    /** Extra music gain multiplier for ducking (e.g. 0.3 while a fight is paused); 1 = normal. */
+    @Volatile var musicDuck: Float = 1f
 
     @Volatile var status: String = "stopped"; private set
 
@@ -113,7 +115,7 @@ class AudioEngine {
                         Cmd.StopSfx -> voices.clear()
                     }
                 }
-                val mv = musicVolume.coerceIn(0f, 1f)
+                val mv = musicVolume.coerceIn(0f, 1f) * musicDuck.coerceIn(0f, 1f)
                 java.util.Arrays.fill(mix, 0f)
                 if (music != null && mv > 0f) {
                     safeMusic { it.intensity = intensity; it.render(musicBuf) }

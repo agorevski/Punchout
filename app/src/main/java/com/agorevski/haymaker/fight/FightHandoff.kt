@@ -7,8 +7,9 @@ import com.agorevski.haymaker.game.FightStats
 /**
  * SHARED handoff between menu screens (career/arcade/training/exhibition) and the fight screen.
  * Menus set [pending] then navigate to Screen.Fight. The fight screen consumes it, runs the fight,
- * stores [lastResult], records progression, then navigates to Screen.FightResult. The result screen
- * calls [FightRequest.onFinished] to let the originating mode decide where to go next.
+ * stores [lastResult], records progression (career/exhibition origins only), then replaces itself with
+ * Screen.FightResult, whose Continue pops back to the originating screen (which may read [lastResult]).
+ * Quitting from the pause menu stores an ABANDONED result and pops straight back to the origin.
  */
 data class FightRequest(
     val config: FightConfig,
@@ -24,6 +25,10 @@ data class FightResult(
     val stats: FightStats,
     /** Human-readable unlocks (achievements/cosmetics) earned by this fight. */
     val unlocks: List<String> = emptyList(),
+    /** True if the fight had tracking pauses (the result screen notes it). */
+    val trackingAffected: Boolean = false,
+    /** Career progression outcome (career fights recorded by the fight screen), else null. */
+    val careerResult: com.agorevski.haymaker.game.CareerResult? = null,
 )
 
 object FightHandoff {

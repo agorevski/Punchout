@@ -13,11 +13,32 @@ Package `com.agorevski.haymaker`. Build: `./gradlew :app:assembleDebug` (unit te
 | `platform` | `AudioEngine` (AudioTrack stream: ChipAudio music + mixed SFX), `Haptics`, `DeviceStats` (thermal/memory) |
 | `ui.nav` | `Screen` (all routes), `Navigator` (back stack), `ScreenHost` (route → composable) |
 | `ui.components` | `SkeletonPainter` (android.graphics.Canvas), `SkeletonOverlay` (Compose), `CameraSession`, retro widgets |
-| `ui.screens` | Title, Permission, Profiles, MainMenu, Calibration, Diagnostics, Settings, ComingSoon |
+| `ui.screens` | Title, Permission, Profiles, MainMenu, Calibration, Diagnostics, Settings, Career (ladder, scouting card, story beats, tutorial), Arcade (run HUD + summary), Training (gym hub, drill runner, sparring), RecognitionTest, Customize, HighScores |
+| `ui.modes` | UI-free mode logic (unit-tested): `ArcadeFlow`/`ArcadeSession` (run state across fights), `CareerFlow` (ladder, post-fight belt/story detection), `RecognitionTestController` + `RecognitionScript` + `SavedRecognitionReport` (profile section `recognitionTests`), `TutorialFlow`, `PromptVisuals`, `MotionFeed` (drained events + LOST when stale), `Fights` (FightHandoff launch/consume); shared composables `DrillRunner`, `TutorialRunner`, `TrackedStage` |
+| `ui.art` | `ArtCache` + `Portrait`, `AnimatedOpponent`, `AnimatedPlayer`, `LogoBitmap` (PixelImage → cached ImageBitmap, generated off the main thread) |
+
+## Fight screen (`fight`, `render`, `display`, `platform/Announcer`)
+- Launch: `FightHandoff.pending = FightRequest(config, origin, meta)` then `nav.navigate(Screen.Fight)`. On end the fight
+  records progression for origins `career`/`exhibition` (`Progression.recordFight`), sets `FightHandoff.lastResult`
+  (unlock names, `trackingAffected`, `careerResult`), pops itself and opens `Screen.FightResult` (Continue = `nav.back()`
+  to the origin; Rematch re-queues the request, hidden for `arcade`). Quit from the pause menu → `lastResult.outcome =
+  ABANDONED`, back to the origin. Arcade/training record their own results.
+- `FightSession` (process-wide via `FightSessions`, survives rotation/recalibration) owns the `Fight`, a dedicated
+  `haymaker-game` thread paced by its own Choreographer (60 fps cap), `MotionFeed` (TrackingHub events delivered exactly
+  once, `null` when no new update), `FxSystem`, audio/haptics/announcer cues (`FightCues`).
+- `FightRenderer` draws into a low-res buffer (`FightLayout`: integer scale, short side ≈180 px, e.g. 428x192 on the
+  Pixel 8 Pro) and upscales nearest-neighbour; landscape = classic arcade HUD, portrait = stacked bars / scene / camera
+  + stats panel. Skeleton is drawn at native resolution. `RenderMetrics.stats` publishes fps/frame time/quality level.
+- External display: `ExternalDisplayController` shows a `Presentation` (scene + HUD) on any presentation display when
+  `settings.externalDisplay`; the phone switches to a compact HUD + large skeleton. Test with
+  `adb shell settings put global overlay_display_devices 1280x720/320` (clear with `settings delete global overlay_display_devices`).
+- Announcer: on-device `TextToSpeech`, offline voices only (manifest `<queries>` TTS_SERVICE); silent if unavailable.
+- QA: `--es screen fight` (default exhibition vs roster[0]); debug builds also `--ez demo true` (synthetic boxer from
+  `:motion` through a real motion engine — not touch input; no progression is recorded).
 
 ## Adding a screen (e.g. the fight)
 1. Add `data object Fight : Screen("fight", usesCamera = true)` (or a data class with args) in `ui/nav/Navigation.kt` and to `Screen.all`.
-2. Map it in `ScreenHost`. Career/Arcade/Training/Customize currently map to `ComingSoonScreen` — replace those lines.
+2. Map it in `ScreenHost`.
 3. In the composable call `CameraSession()` (camera runs only while shown + resumed, keeps screen on).
 4. Game loop (any thread): `TrackingHub.drainEvents()` (CombatEvents since last call), `TrackingHub.latestMotion()` /
    `latestFrame()` (lock-free). Pass `latestMotion()` + events to `Fight.tick()`. UI can also collect

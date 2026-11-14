@@ -38,6 +38,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
+        setIntent(intent) // screens read QA extras (e.g. fight --ez demo true) from the latest intent
         handleDebugIntent(intent)
     }
 
