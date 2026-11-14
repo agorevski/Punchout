@@ -44,6 +44,11 @@ data class PlayerArchetype(val id: String, val name: String, val description: St
 
 enum class FightPhase { INTRO, ROUND_START, FIGHTING, KNOCKDOWN_COUNT, ROUND_BREAK, TRACKING_PAUSE, USER_PAUSE, ENDED }
 
+/**
+ * Fight result, prefixed by the WINNER: PLAYER_KO = the player knocked the opponent out;
+ * OPPONENT_TKO = the opponent won by TKO (player suffered 3 knockdowns in a round).
+ * See [playerWon] / [opponentWon] helpers in Outcomes.kt.
+ */
 enum class FightOutcome { NONE, PLAYER_KO, PLAYER_TKO, OPPONENT_KO, OPPONENT_TKO, DRAW, ABANDONED }
 
 data class FighterStatus(
@@ -131,6 +136,8 @@ data class FightConfig(
     val rounds: Int = 3,
     val roundLengthMs: Long = 120_000,
     val seed: Long = 0,
+    /** Optional behavior override (tests/tools); defaults to OpponentRoster.behaviorFor(opponent). */
+    val behaviorOverride: OpponentBehavior? = null,
 )
 
 /** The fight engine. Single-threaded; call tick() from the game loop. */
