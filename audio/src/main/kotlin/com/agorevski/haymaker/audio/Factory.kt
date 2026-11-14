@@ -1,7 +1,9 @@
 package com.agorevski.haymaker.audio
 
-/** ENTRY POINT (implemented by :audio owner; stubs replaced). */
+/** ENTRY POINT: procedural chiptune music + SFX (all original, generated in pure Kotlin). */
 object ChipAudio : AudioFactory {
-    override fun createMusicPlayer(): MusicPlayer = TODO("music player")
-    override fun sfxBank(): SfxBank = TODO("sfx bank")
+    private val bank by lazy { ProceduralSfxBank() }
+
+    override fun createMusicPlayer(): MusicPlayer = ChipMusicPlayer()
+    override fun sfxBank(): SfxBank = bank
 }
