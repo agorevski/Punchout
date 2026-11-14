@@ -121,6 +121,14 @@ creates a `Bitmap` with `Bitmap.createBitmap(pixels, w, h, ARGB_8888)` and scale
 Handoffs between threads use immutable values (`PoseFrame`, `MotionUpdate`, `FightSnapshot`) or a single latest-value
 slot. No shared mutable state crosses modules.
 
+## 5a. Later additions (verified against code)
+
+- `CalibrationProfile` gained `hipWidth`, `neutralWristY` and `duckDepth` (all defaulted).
+- `FightOutcome` is winner-prefixed: `PLAYER_KO`/`PLAYER_TKO` mean the player won; `OPPONENT_KO`/`OPPONENT_TKO` mean the
+  opponent won. Use `outcome.playerWon` / `outcome.opponentWon`.
+- `:app` bridges: `FightHandoff` (`pending` request in, `lastResult` out) launches a fight from any mode, and
+  `GameProfileStore` connects `:game` saves to `ProfileRepository` (`SECTION_GAME`).
+
 ## 6. Versioning and evolution
 
 - Add new enum values, data class fields (with defaults), and new `CombatEvent`/`FightEvent` subclasses.
