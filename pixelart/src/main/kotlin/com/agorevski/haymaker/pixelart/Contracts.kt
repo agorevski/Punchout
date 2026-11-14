@@ -35,7 +35,11 @@ data class BoxerLook(
     val signature: String = "",
 )
 
-/** Opponent sprite poses (opponent faces the camera/player). */
+/**
+ * Opponent sprite poses (opponent faces the camera/player). LEFT/RIGHT are the opponent's ANATOMICAL sides
+ * (same convention as :motion), so the opponent's LEFT hand appears on SCREEN-RIGHT. HIT_HEAD_LEFT = hit by the
+ * player's left punch (head snaps toward screen-right). DODGE_LEFT = opponent moves to his left (screen-right).
+ */
 enum class OpponentPose {
     IDLE, GUARD, BLOCK_HIGH, BLOCK_LOW, DODGE_LEFT, DODGE_RIGHT, DUCK,
     TELEGRAPH_LEFT, TELEGRAPH_RIGHT, TELEGRAPH_UPPER, TELEGRAPH_SPECIAL,
@@ -43,7 +47,7 @@ enum class OpponentPose {
     HIT_HEAD_LEFT, HIT_HEAD_RIGHT, HIT_BODY, STUNNED, KNOCKDOWN, DOWN, GETUP, TAUNT, VICTORY, DEFEATED,
 }
 
-/** Player sprite poses (player seen from BEHIND). */
+/** Player sprite poses (player seen from BEHIND; LEFT = player's left = screen-left). */
 enum class PlayerPose {
     IDLE, GUARD_HIGH, GUARD_BODY, JAB_LEFT, JAB_RIGHT, CROSS_LEFT, CROSS_RIGHT, HOOK_LEFT, HOOK_RIGHT,
     UPPERCUT_LEFT, UPPERCUT_RIGHT, BODY_LEFT, BODY_RIGHT, SLIP_LEFT, SLIP_RIGHT, DUCK, HIT, KNOCKDOWN, VICTORY,
@@ -72,6 +76,20 @@ interface SpriteFactory {
     fun effect(name: String, frame: Int): PixelImage
     /** Logo/title art for the main menu. */
     fun logo(width: Int, height: Int): PixelImage
+
+    // ---- Additive helpers (defaults keep older implementations compiling) ----
+
+    /** Number of distinct referee frames (0-1 idle, 2-3 counting, 4 "fight!", 5 wave-off). */
+    fun refereeFrameCount(): Int = 1
+    /** Number of frames for an effect name. */
+    fun effectFrameCount(name: String): Int = 1
+    /** Suggested crowd-strip rect [x, y, w, h] inside an arena of the given size (matches arena()). */
+    fun crowdArea(width: Int, height: Int): IntArray = intArrayOf(0, height / 4, width, height / 4)
+    /**
+     * Ropes/posts layer (transparent elsewhere) so a renderer can draw: arena -> animated crowd -> arenaForeground -> boxers.
+     * Null when not supported.
+     */
+    fun arenaForeground(style: ArenaStyle, width: Int, height: Int): PixelImage? = null
 }
 
 /** Bitmap pixel font for retro text. */

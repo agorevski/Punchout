@@ -25,7 +25,7 @@ Test device: Pixel 8 Pro via `adb connect 192.168.50.243:42259` (Android SDK 37)
 | 0 | Contracts + scaffolding (orchestrator) | — | DONE |
 | 1 | motion-engine (agent 1b164e0f) | opus | DONE |
 | 1 | game-engine (agent ef8801ba) | opus | DONE |
-| 1 | pixelart-gen (agent 743420dd) | opus | in_progress |
+| 1 | pixelart-gen (agent 743420dd) | opus | DONE |
 | 1 | audio-gen (agent 4e09ee7a) | sonnet | DONE |
 | 1 | app-platform (agent b384f48d) (camera, MediaPipe, calibration/diagnostics UI, persistence, shell) | opus | in_progress |
 | 1 | docs-research (agent bbdb6bb4) (tech assessment, licenses, AGENTS.md) | haiku | DONE |
@@ -38,6 +38,7 @@ Test device: Pixel 8 Pro via `adb connect 192.168.50.243:42259` (Android SDK 37)
 - Contracts compile (`./gradlew :game:compileKotlin :audio:compileKotlin`).
 
 ## Test results
+- :pixelart — 13 tests pass; ~50ms all frames per opponent. Sides = boxer anatomical (opponent LEFT punch comes from screen-right). Use arena → crowd(crowdArea) → arenaForeground → boxers. Contact sheets in docs/art/
 - :game — 57 tests pass; 23 opponents / 5 leagues; scripted perfect bot beats all on Normal; passive bot loses. NOTE: FightOutcome.PLAYER_KO = player WON (use outcome.playerWon). Feed real dt (16-33ms).
 - :motion — 39 tests pass; synthetic randomized accuracy 99.0% (480 movements, 0.67 FP/min, ~39ms post-peak latency). Real-camera accuracy NOT yet measured. Engine starts in LOST until 700ms of good frames.
 - :audio — 9 tests pass (render ~0.9% realtime, zero-alloc render loop).
