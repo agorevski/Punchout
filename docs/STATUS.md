@@ -1,0 +1,50 @@
+# HAYMAKER — Project Status & Orchestration Log
+
+> Source of truth for progress. Read this first when resuming. Spec: `INSTRUCTIONS.md`.
+> Shared API contracts: `*/src/main/kotlin/**/Contracts.kt` + `Factory.kt` (entry points) — see `docs/CONTRACTS.md`.
+
+## Architecture (selected)
+Native Android (Kotlin) — CameraX front camera → MediaPipe Pose Landmarker (on-device, 33 landmarks,
+LIVE_STREAM) → `:motion` deterministic recognition engine → `:game` fight engine → `:app` custom
+SurfaceView/Canvas pixel renderer + Jetpack Compose menus. Procedural original art (`:pixelart`) and
+chiptune audio (`:audio`) generated in pure Kotlin. No cloud, no paid APIs.
+
+| Module | Kind | Owner/agent | Purpose |
+|---|---|---|---|
+| `:motion` | JVM | opus | pose frames → semantic CombatEvents, calibration, quality checks |
+| `:game` | JVM | opus | fight engine, opponent AI, roster (20+), career/arcade/training logic, save models |
+| `:pixelart` | JVM | opus | procedural original pixel-art sprites, arenas, font |
+| `:audio` | JVM | sonnet | chiptune synth/sequencer, music tracks, SFX |
+| `:app` | Android | opus | camera+MediaPipe, rendering, UI, persistence, audio out, haptics, ext display |
+
+Test device: Pixel 8 Pro via `adb connect 192.168.50.243:42259` (Android SDK 37). adb: `~/Android/Sdk/platform-tools/adb`.
+
+## Waves / Todos
+| Wave | Todo | Model | Status |
+|---|---|---|---|
+| 0 | Contracts + scaffolding (orchestrator) | — | DONE |
+| 1 | motion-engine | opus | pending |
+| 1 | game-engine | opus | pending |
+| 1 | pixelart-gen | opus | pending |
+| 1 | audio-gen | sonnet | pending |
+| 1 | app-platform (camera, MediaPipe, calibration/diagnostics UI, persistence, shell) | opus | pending |
+| 1 | docs-research (tech assessment, licenses, AGENTS.md) | haiku | pending |
+| 2 | fight-screen integration (renderer, HUD, audio, haptics, pause/fairness) | opus | pending |
+| 2 | menus & modes (career, arcade, training gym, customization, profiles, settings, ext display) | opus | pending |
+| 3 | device QA on Pixel 8 Pro + fixes | sonnet/opus | pending |
+| 3 | final docs/README/status | haiku | pending |
+
+## Build status
+- Contracts compile (`./gradlew :game:compileKotlin :audio:compileKotlin`).
+
+## Test results
+_(none yet)_
+
+## Performance measurements
+_(none yet)_
+
+## Known issues
+_(none yet)_
+
+## Log
+- 2026-11-13: Scaffolding + contracts committed. Wave 1 dispatched.
