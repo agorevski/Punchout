@@ -31,6 +31,25 @@ class ProfileRepositoryTest {
         assertEquals("brawler", reloaded.activeProfile()?.archetypeId)
     }
 
+    @Test fun oldSettingsGetRaisedDetectionThresholdsOnce() {
+        val r = repo()
+        val p = r.create("p")
+        // Version-1 save: no settingsVersion field, MediaPipe default thresholds.
+        r.writeSection(p.id, ProfileRepository.SECTION_SETTINGS, buildJsonObject {
+            put("minDetectionConfidence", 0.5f); put("minPresenceConfidence", 0.5f); put("minTrackingConfidence", 0.5f); put("haptics", false)
+        })
+        val s = SettingsStore(r).settings.value
+        assertEquals(0.6f, s.minDetectionConfidence, 0f)
+        assertEquals(0.6f, s.minPresenceConfidence, 0f)
+        assertEquals(0.5f, s.minTrackingConfidence, 0f)
+        assertFalse(s.haptics)
+        // Current-version saves are taken as-is (a deliberate lower value is kept).
+        val store = SettingsStore(r)
+        store.update { it.copy(minDetectionConfidence = 0.4f) }
+        r.flush()
+        assertEquals(0.4f, SettingsStore(repo()).settings.value.minDetectionConfidence, 0f)
+    }
+
     @Test fun namesAreSanitized() {
         val r = repo()
         assertEquals("PLAYER", r.create("   ").name)
@@ -90,6 +109,21 @@ class ProfileRepositoryTest {
         val re = repo()
         assertEquals(p.id, re.activeProfile()?.id) // index restored from .bak
         assertEquals(JsonPrimitive(1), re.readSection(p.id, "v"))
+    }
+
+    @Test fun indexAndBackupBothCorruptRebuildsFromProfileFiles() {
+        val r = repo()
+        val p = r.create("alice")
+        r.writeSection(p.id, ProfileRepository.SECTION_GAME, buildJsonObject { put("name", "ALICE"); put("archetypeId", "veteran") })
+        r.writeSection(p.id, "v", JsonPrimitive(7))
+        File(tmp.root, "index.json").writeText("garbage")
+        File(tmp.root, "index.json.bak").writeText("{\"profiles\":[")
+        val re = repo()
+        assertEquals(p.id, re.activeProfile()?.id)
+        assertEquals("ALICE", re.activeProfile()?.name)
+        assertEquals("veteran", re.activeProfile()?.archetypeId)
+        assertEquals(JsonPrimitive(7), re.readSection(p.id, "v"))
+        assertEquals(p.id, repo().activeProfile()?.id) // rebuilt index was persisted
     }
 
     @Test fun leftoverTempFileFromCrashIsIgnored() {

@@ -61,4 +61,19 @@ object PoseMath {
         }
         return if (n == 0) -1f else sum.toFloat() / n
     }
+
+    /** One-line summary of core landmark visibility/presence and skeleton geometry (debug logging). */
+    fun describeCore(lm: List<Landmark>): String {
+        if (lm.size < PoseIndex.COUNT) return "lm=${lm.size}"
+        val i = PoseIndex
+        fun v(k: Int) = "%.2f/%.2f".format(lm[k].visibility, lm[k].presence)
+        val ls = lm[i.LEFT_SHOULDER]; val rs = lm[i.RIGHT_SHOULDER]; val lh = lm[i.LEFT_HIP]; val rh = lm[i.RIGHT_HIP]
+        val shW = sqrt((ls.x - rs.x) * (ls.x - rs.x) + (ls.y - rs.y) * (ls.y - rs.y))
+        val torso = ((lh.y + rh.y) - (ls.y + rs.y)) / 2f
+        val headAbove = (ls.y + rs.y) / 2f - lm[i.NOSE].y
+        return "nose=%s lSh=%s rSh=%s lHip=%s rHip=%s lWr=%s rWr=%s shW=%.3f torso=%.3f headAbove=%.3f nose=(%.2f,%.2f)".format(
+            v(i.NOSE), v(i.LEFT_SHOULDER), v(i.RIGHT_SHOULDER), v(i.LEFT_HIP), v(i.RIGHT_HIP), v(i.LEFT_WRIST), v(i.RIGHT_WRIST),
+            shW, torso, headAbove, lm[i.NOSE].x, lm[i.NOSE].y,
+        )
+    }
 }

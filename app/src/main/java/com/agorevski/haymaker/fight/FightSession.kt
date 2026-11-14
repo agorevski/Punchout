@@ -69,7 +69,9 @@ object FightSessions {
         if (pending != null) {
             FightHandoff.pending = null
             current?.dispose()
-            return FightSession(context.applicationContext, pending).also { current = it }
+            // Debug QA: `--ez demo true` on any route (e.g. arcade/career) drives mode fights with the synthetic boxer.
+            val req = if (demoRequested) pending.copy(meta = pending.meta + (META_DEMO to "1")) else pending
+            return FightSession(context.applicationContext, req).also { current = it }
         }
         current?.takeIf { !it.isFinished && (!demoRequested || it.demo) }?.let { return it }
         current?.dispose()

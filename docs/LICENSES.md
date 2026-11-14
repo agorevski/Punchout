@@ -68,3 +68,9 @@ Haymaker is designed for local, private play.
 - **Permissions.** Camera (required) and vibrate (haptics).
 
 Build-time network access (Maven and Gradle downloads) is a developer action and does not affect the installed app.
+
+## Excluded transitive dependencies
+MediaPipe tasks-vision transitively pulls in Google's `com.google.android.datatransport` usage-logging
+stack and `firebase-encoders*`. These are **excluded** in `app/build.gradle.kts` and replaced by a
+no-op stand-in, so no usage telemetry is collected or queued locally. The manifest also strips
+`INTERNET`/`ACCESS_NETWORK_STATE`; the shipped app requests only `CAMERA` and `VIBRATE`.

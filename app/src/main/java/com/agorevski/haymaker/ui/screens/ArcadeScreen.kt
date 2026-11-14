@@ -21,6 +21,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.key
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -104,10 +105,11 @@ fun ArcadeScreen(nav: Navigator, onBack: () -> Unit) {
         }
     }
 
-    @Suppress("UNUSED_VARIABLE") val v = version
     val flow = ArcadeSession.flow
     RetroScreen("ARCADE", onBack) {
-        when {
+        // ArcadeFlow is a plain mutable object: with strong skipping, children taking the same instance would be
+        // skipped and show stale stage/score. Keying on [version] (read here, inside the content scope) forces a refresh.
+        key(version) { when {
             flow == null || (flow.phase == ArcadeFlow.Phase.SUMMARY && flow.run.stage == 0) -> StartPanel(profile) { d ->
                 fx.select(); ArcadeSession.flow = ArcadeFlow(System.currentTimeMillis(), d); unlocks = null; bump()
             }
@@ -123,7 +125,7 @@ fun ArcadeScreen(nav: Navigator, onBack: () -> Unit) {
                     Fights.launch(nav, cfg, FightOrigins.ARCADE, mapOf("runId" to flow.id, "stage" to flow.stage.toString()))
                 },
                 onForfeit = { flow.forfeit(); bump() })
-        }
+        } }
     }
 }
 

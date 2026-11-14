@@ -124,6 +124,74 @@ class TrackingTest {
     }
 }
 
+/** Phantom skeletons modelled on detections logged in an empty room (Pixel 8 Pro, ceiling lamps). */
+class PhantomPersonTest {
+    private val rnd = java.util.Random(3)
+
+    /** 33 landmarks around the given core; non-core landmarks scattered with mid visibility. */
+    private fun skeleton(
+        nose: Pair<Float, Float>, ls: Pair<Float, Float>, rs: Pair<Float, Float>, lh: Pair<Float, Float>, rh: Pair<Float, Float>,
+        vis: Float = 0.95f, hipPresence: Float = 0.95f,
+    ): List<Landmark> = List(PoseIndex.COUNT) { i ->
+        val (p, pres) = when (i) {
+            PoseIndex.NOSE -> nose to 0.95f
+            PoseIndex.LEFT_SHOULDER -> ls to 0.95f
+            PoseIndex.RIGHT_SHOULDER -> rs to 0.95f
+            PoseIndex.LEFT_HIP -> lh to hipPresence
+            PoseIndex.RIGHT_HIP -> rh to hipPresence
+            else -> (rnd.nextFloat() to rnd.nextFloat()) to 0.6f
+        }
+        val v = if (i in listOf(PoseIndex.NOSE, PoseIndex.LEFT_SHOULDER, PoseIndex.RIGHT_SHOULDER, PoseIndex.LEFT_HIP, PoseIndex.RIGHT_HIP)) vis else 0.6f
+        Landmark(p.first, p.second, 0f, v, pres)
+    }
+
+    private fun run(ms: Int, gen: (Int) -> List<Landmark>): List<MotionUpdate> {
+        val e = TestUtil.engine()
+        return (0 until ms / 33).map { k -> e.process(PoseFrame(1_000_000_000L + k * 33_333_333L, gen(k), 480, 640)) }
+    }
+
+    private fun assertStaysLost(ups: List<MotionUpdate>) {
+        assertTrue(ups.all { it.tracking == TrackingState.LOST })
+        assertTrue(TestUtil.events(ups).none { it is CombatEvent.TrackingChanged })
+    }
+
+    @Test
+    fun headOnShoulderLineStaysLost() = assertStaysLost(run(3000) {
+        skeleton(0.43f to 0.82f, 0.49f to 0.825f, 0.375f to 0.825f, 0.48f to 0.94f, 0.39f to 0.94f)
+    })
+
+    @Test
+    fun lowPresenceHipsAndStretchedTorsoStayLost() = assertStaysLost(run(3000) {
+        skeleton(0.05f to 0.74f, 0.08f to 0.81f, 0.02f to 0.81f, 0.08f to 1.0f, 0.03f to 1.0f, hipPresence = 0.14f)
+    })
+
+    @Test
+    fun headOutOfFrameStaysLost() = assertStaysLost(run(3000) {
+        skeleton(-0.03f to 0.67f, 0.03f to 0.72f, -0.03f to 0.72f, 0.03f to 0.89f, -0.02f to 0.89f)
+    })
+
+    @Test
+    fun jitteryPlausibleShapesStayLost() = assertStaysLost(run(3000) {
+        // Plausible proportions, but the "body" jumps around the frame every frame.
+        val cx = 0.2f + rnd.nextFloat() * 0.6f; val cy = 0.3f + rnd.nextFloat() * 0.3f; val w = 0.08f + rnd.nextFloat() * 0.15f
+        skeleton(cx to cy - 0.6f * w, cx + w / 2 to cy, cx - w / 2 to cy, cx + w / 3 to cy + 1.4f * w, cx - w / 3 to cy + 1.4f * w)
+    })
+
+    @Test
+    fun realPlayerStillAcquiresAndPhantomAfterwardIsDropped() {
+        val b = SyntheticBoxer().apply { idle(1500) }
+        val e = TestUtil.engine()
+        val ups = b.frames.map { e.process(it) }.toMutableList()
+        assertEquals(TrackingState.GOOD, ups.last().tracking)
+        // The player leaves and MediaPipe latches onto an impossible skeleton (head well below the hips).
+        val t0 = b.frames.last().timestampNanos
+        repeat(30) { k ->
+            ups += e.process(PoseFrame(t0 + (k + 1) * 33_333_333L, skeleton(0.5f to 0.9f, 0.55f to 0.5f, 0.45f to 0.5f, 0.55f to 0.3f, 0.45f to 0.3f), 720, 1280))
+        }
+        assertEquals(TrackingState.LOST, ups.last().tracking)
+    }
+}
+
 class PerformanceTest {
     @Test
     fun processingIsCheap() {

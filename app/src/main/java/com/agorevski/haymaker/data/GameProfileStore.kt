@@ -17,7 +17,11 @@ class GameProfileStore(private val repo: ProfileRepository) {
     fun loadActive(): PlayerProfile? {
         val meta = repo.activeProfile() ?: return null
         val raw = repo.readSectionRaw(meta.id, SECTION)
-        val loaded = raw?.let { runCatching { SaveCodec.decodeProfile(it) }.getOrNull() }
+        val loaded = raw?.let { r ->
+            runCatching { SaveCodec.decodeProfile(r) }
+                .onFailure { android.util.Log.w(com.agorevski.haymaker.TAG, "game profile decode failed (${r.length} chars); starting fresh", it) }
+                .getOrNull()
+        }
             ?: PlayerProfile.new(meta.id, meta.name, meta.archetypeId ?: "brawler", System.currentTimeMillis())
         return loaded.copy(id = meta.id, name = meta.name, archetypeId = meta.archetypeId ?: loaded.archetypeId)
     }

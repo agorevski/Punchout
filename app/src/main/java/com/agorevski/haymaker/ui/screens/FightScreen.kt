@@ -7,6 +7,8 @@ import android.view.SurfaceView
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -58,7 +60,7 @@ import com.agorevski.haymaker.ui.theme.Retro
 /**
  * The fight. Consumes [com.agorevski.haymaker.fight.FightHandoff.pending] (or starts a default
  * exhibition when launched directly, e.g. `--es screen fight`; debug builds also accept
- * `--ez demo true` for the synthetic QA boxer). Combat input is body motion only; touch is used
+ * `--ez demo true` for the synthetic QA boxer, plus `--ez democam true` to also run the camera pipeline). Combat input is body motion only; touch is used
  * solely for skipping intros and the pause menu.
  */
 @Composable
@@ -72,7 +74,9 @@ fun FightScreen(nav: Navigator) {
         NeedPermission("FIGHT", onBack = { nav.back() }, onNeedPermission = { nav.navigate(Screen.Permission) })
         return
     }
-    CameraSession(enabled = !session.demo)
+    // QA load test: `--ez democam true` keeps camera + inference running under a demo fight (output unused).
+    val demoCam = session.demo && activity?.intent?.getBooleanExtra("democam", false) == true && ctx.hasCameraPermission()
+    CameraSession(enabled = !session.demo || demoCam)
     val ui by session.ui.collectAsState()
     val settings by ctx.app.settings.settings.collectAsState()
 
@@ -198,9 +202,14 @@ private fun PauseMenu(
     onRecalibrate: () -> Unit,
     onQuit: () -> Unit,
 ) {
-    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+    // Scrim: dims the tracking-pause panel behind the menu and swallows taps outside it.
+    Box(
+        Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.6f))
+            .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {},
+        contentAlignment = Alignment.Center,
+    ) {
         Column(
-            Modifier.padding(16.dp).background(Retro.Panel.copy(alpha = 0.94f)).border(3.dp, Retro.Yellow)
+            Modifier.padding(16.dp).background(Retro.Panel).border(3.dp, Retro.Yellow)
                 .padding(16.dp).width(300.dp).verticalScroll(rememberScrollState()),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {

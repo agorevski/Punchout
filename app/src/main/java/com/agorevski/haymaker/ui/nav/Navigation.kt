@@ -1,6 +1,7 @@
 package com.agorevski.haymaker.ui.nav
 
 import androidx.compose.runtime.mutableStateListOf
+import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 
 /**
@@ -36,24 +37,42 @@ sealed class Screen(val route: String, val usesCamera: Boolean = false) {
     }
 }
 
-/** Simple back-stack navigator (state survives rotation: activity handles config changes and this lives in a ViewModel). */
-class Navigator(start: Screen = Screen.Title) : ViewModel() {
-    val backStack = mutableStateListOf(start)
+/**
+ * Simple back-stack navigator. Survives rotation (activity handles config changes and this lives in a
+ * ViewModel) and process death (routes are mirrored into [SavedStateHandle]; transient fight screens are
+ * dropped on restore because their in-memory session is gone).
+ */
+class Navigator(private val saved: SavedStateHandle) : ViewModel() {
+    val backStack = mutableStateListOf<Screen>().apply { addAll(restore(saved.get<ArrayList<String>>(KEY))) }
     val current: Screen get() = backStack.last()
 
     fun navigate(screen: Screen) {
-        if (current != screen) backStack += screen
+        if (current != screen) { backStack += screen; persist() }
     }
 
     /** Replace the whole stack (e.g. after first-run flow). */
     fun reset(vararg stack: Screen) {
-        backStack.clear(); backStack.addAll(stack.ifEmpty { arrayOf(Screen.MainMenu) })
+        backStack.clear(); backStack.addAll(stack.ifEmpty { arrayOf(Screen.MainMenu) }); persist()
     }
 
     /** @return false if there is nothing to pop (caller should finish the activity). */
     fun back(): Boolean {
         if (backStack.size <= 1) return false
         backStack.removeAt(backStack.lastIndex)
+        persist()
         return true
+    }
+
+    private fun persist() { saved[KEY] = ArrayList(backStack.map { it.route }) }
+
+    companion object {
+        private const val KEY = "nav.backStack"
+
+        /** Routes saved before process death -> stack to show; never resumes into a fight/result. */
+        fun restore(routes: List<String>?): List<Screen> {
+            val screens = routes.orEmpty().mapNotNull { Screen.fromRoute(it) }
+                .filter { it != Screen.Fight && it != Screen.FightResult }
+            return screens.ifEmpty { listOf(Screen.Title) }
+        }
     }
 }

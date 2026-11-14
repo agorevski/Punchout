@@ -17,27 +17,29 @@ class TrackingMonitor(private val t: MotionTuning) {
     private var goodSince = -1L
     private var degradedSince = -1L
     private var cleanSince = -1L
+    private var goodFrames = 0
 
     fun reset() {
         state = TrackingState.LOST
-        badSince = -1L; goodSince = -1L; degradedSince = -1L; cleanSince = -1L
+        badSince = -1L; goodSince = -1L; degradedSince = -1L; cleanSince = -1L; goodFrames = 0
     }
 
     /**
      * @param coreOk person present and core landmarks (nose, shoulders, hips) reliable.
      * @param limbsOk all arm landmarks reliable.
      * @param gapNanos time since the previous frame (0 for the first frame).
+     * @param acquireOk strict plausibility of the skeleton; only consulted while LOST.
      */
-    fun update(tNanos: Long, coreOk: Boolean, limbsOk: Boolean, gapNanos: Long): TrackingState {
+    fun update(tNanos: Long, coreOk: Boolean, limbsOk: Boolean, gapNanos: Long, acquireOk: Boolean = true): TrackingState {
         val gapMs = gapNanos / 1e6f
         if (gapMs >= t.lostEnterMs) {
             // We were blind for the whole gap: treat as a long bad period.
             if (state != TrackingState.LOST) state = TrackingState.LOST
-            goodSince = -1L
+            goodSince = -1L; goodFrames = 0
             badSince = tNanos - gapNanos
         }
-        if (!coreOk) {
-            goodSince = -1L
+        if (!coreOk || (state == TrackingState.LOST && !acquireOk)) {
+            goodSince = -1L; goodFrames = 0
             if (badSince < 0) badSince = tNanos
             if (state != TrackingState.LOST && (tNanos - badSince) / 1e6f >= t.lostEnterMs) state = TrackingState.LOST
             return state
@@ -45,7 +47,8 @@ class TrackingMonitor(private val t: MotionTuning) {
         badSince = -1L
         if (state == TrackingState.LOST) {
             if (goodSince < 0) goodSince = tNanos
-            if ((tNanos - goodSince) / 1e6f >= t.lostExitMs) {
+            goodFrames++
+            if ((tNanos - goodSince) / 1e6f >= t.lostExitMs && goodFrames >= t.lostExitFrames) {
                 state = if (limbsOk) TrackingState.GOOD else TrackingState.DEGRADED
                 degradedSince = -1L; cleanSince = -1L
             }

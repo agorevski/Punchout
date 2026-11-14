@@ -40,6 +40,7 @@ class GeometricMotionEngine(
     private val quality = DefaultFrameQualityChecker(minVisibility = tuning.minVisibility)
     private val smoother = LandmarkSmoother(tuning)
     private val tracking = TrackingMonitor(tuning)
+    private val plausibility = SkeletonPlausibility(tuning)
     private val left = ArmTracker(Hand.LEFT, tuning)
     private val right = ArmTracker(Hand.RIGHT, tuning)
     private val arms = arrayOf(left, right)
@@ -84,7 +85,7 @@ class GeometricMotionEngine(
     }
 
     override fun reset() {
-        smoother.reset(); tracking.reset(); left.invalidate(); right.invalidate()
+        smoother.reset(); tracking.reset(); plausibility.reset(); left.invalidate(); right.invalidate()
         defense.reset(); combos.reset(); footwork.reset()
         lastT = Long.MIN_VALUE; lastPersonT = Long.MIN_VALUE
         scale = 0f; torso = 0f; leftDir = 0f; lead = 0f; yawBase = 0f
@@ -123,14 +124,19 @@ class GeometricMotionEngine(
         }
         val lx = smoother.x; val ly = smoother.y; val lz = smoother.z; val lv = smoother.vis
         val minV = effective.minVisibility
-        val coreOk = person && lv[PoseIndex.NOSE] >= minV &&
+        val visOk = person && lv[PoseIndex.NOSE] >= minV &&
             lv[PoseIndex.LEFT_SHOULDER] >= minV && lv[PoseIndex.RIGHT_SHOULDER] >= minV &&
             lv[PoseIndex.LEFT_HIP] >= minV && lv[PoseIndex.RIGHT_HIP] >= minV
+        // Phantom-person rejection: strict geometry to acquire a lock, lenient while tracked.
+        val acquiring = prevState == TrackingState.LOST && visOk
+        if (!acquiring) plausibility.reset()
+        val acquireOk = !acquiring || plausibility.acquire(frame.landmarks, aspect)
+        val coreOk = visOk && (prevState == TrackingState.LOST || plausibility.plausibleWhileTracking(frame.landmarks, aspect))
         val leftArmOk = person && armVisible(lv, Hand.LEFT, minV)
         val rightArmOk = person && armVisible(lv, Hand.RIGHT, minV)
         if (!coreOk && person && !issues.contains(TrackingIssue.LOW_VISIBILITY)) issues += TrackingIssue.LOW_VISIBILITY
 
-        val state = tracking.update(ts, coreOk, leftArmOk && rightArmOk, gap)
+        val state = tracking.update(ts, coreOk, leftArmOk && rightArmOk, gap, acquireOk)
         if (state != prevState) events += CombatEvent.TrackingChanged(ts, state, EnumSet.copyOf(issues.ifEmpty { EnumSet.noneOf(TrackingIssue::class.java) }))
         if (gap / 1e6f > effective.resetGapMs) { left.invalidate(); right.invalidate() }
 

@@ -74,7 +74,23 @@ class BitmapFont(val scale: Int = 1, val shadowOffset: Int = 1) : PixelFont {
         const val CAP = 7
         const val LINE_GAP = 2
 
-        fun glyph(ch: Char): Glyph = GLYPHS[ch] ?: if (ch.isLowerCase()) GLYPHS[ch.uppercaseChar()]?.let { small(it) } ?: GLYPHS['?']!! else GLYPHS['?']!!
+        fun glyph(ch: Char): Glyph = direct(ch) ?: fold(ch)?.let { direct(it) } ?: GLYPHS['?']!!
+
+        private fun direct(ch: Char): Glyph? = GLYPHS[ch] ?: if (ch.isLowerCase()) GLYPHS[ch.uppercaseChar()]?.let { small(it) } else null
+
+        /** Typographic punctuation and accented letters used in game text, folded to a drawable ASCII glyph. */
+        private fun fold(ch: Char): Char? = when (ch) {
+            '\u2014', '\u2013', '\u2012', '\u2212' -> '-'
+            '\u2192' -> '>'
+            '\u2190' -> '<'
+            '\u2022', '\u00B7' -> '*'
+            '\u2018', '\u2019' -> '\''
+            '\u201C', '\u201D' -> '"'
+            '\u2026' -> '.'
+            '\u00A1' -> '!'
+            '\u00BF' -> '?'
+            else -> java.text.Normalizer.normalize(ch.toString(), java.text.Normalizer.Form.NFD).firstOrNull()?.takeIf { it != ch && it.code < 128 }
+        }
 
         private val smallCache = HashMap<Glyph, Glyph>()
         private fun small(g: Glyph): Glyph = synchronized(smallCache) {

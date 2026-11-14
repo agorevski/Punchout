@@ -149,6 +149,11 @@ class PixelArtTest {
         val required = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789!?.,:'\"-+/%()&#"
         val q = BitmapFont.glyph('?')
         for (ch in required) if (ch != '?') assertNotEquals("glyph for $ch", q, BitmapFont.glyph(ch))
+        // Typographic punctuation and accents used in roster/story text fold to drawable glyphs.
+        assertEquals(BitmapFont.glyph('-'), BitmapFont.glyph('\u2014'))
+        assertEquals(BitmapFont.glyph('>'), BitmapFont.glyph('\u2192'))
+        assertEquals(BitmapFont.glyph('e'), BitmapFont.glyph('\u00E9'))
+        assertEquals(q, BitmapFont.glyph('\u4E2D'))
         val text = "Round 3: KO! (100%)"
         val img = font.render(text, Colors.WHITE)
         assertEquals(font.measure(text), img.width)

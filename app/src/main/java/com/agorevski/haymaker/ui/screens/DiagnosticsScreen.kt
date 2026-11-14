@@ -37,6 +37,7 @@ import com.agorevski.haymaker.motion.CombatEvent
 import com.agorevski.haymaker.motion.PoseIndex
 import com.agorevski.haymaker.motion.TrackingState
 import com.agorevski.haymaker.platform.DeviceStatsSnapshot
+import com.agorevski.haymaker.render.RenderMetrics
 import com.agorevski.haymaker.tracking.CameraStatus
 import com.agorevski.haymaker.tracking.PoseMath
 import com.agorevski.haymaker.tracking.TrackingHub
@@ -78,6 +79,7 @@ fun DiagnosticsScreen(onBack: () -> Unit, onNeedPermission: () -> Unit) {
     val metrics by TrackingHub.metrics.collectAsState()
     val camStatus by TrackingHub.status.collectAsState()
     val log by TrackingHub.eventLog.collectAsState()
+    val fightRender by RenderMetrics.stats.collectAsState()
 
     var renderFps by remember { mutableFloatStateOf(0f) }
     LaunchedEffect(Unit) {
@@ -136,6 +138,16 @@ fun DiagnosticsScreen(onBack: () -> Unit, onNeedPermission: () -> Unit) {
                     kv("Model/delegate", "${metrics.model}/${metrics.delegate}")
                     kv("Analysis size", metrics.analysisSize)
                     kv("Mean luma", "%.0f".format(metrics.meanLuma))
+                    section(if (fightRender.running) "FIGHT RENDER (live)" else "FIGHT RENDER (last fight)")
+                    if (fightRender.totalFrames == 0L) kv("-", "no fight rendered yet")
+                    else {
+                        kv("Render FPS", "%.1f".format(fightRender.fps))
+                        kv("Frame interval p50/p95", "%.1f / %.1f ms".format(fightRender.intervalP50Ms, fightRender.intervalP95Ms))
+                        kv("Frame work mean/p95", "%.2f / %.2f ms".format(fightRender.frameMs, fightRender.workP95Ms))
+                        kv("Worst interval", "%.1f ms".format(fightRender.worstIntervalMs))
+                        kv("Quality / buffer", "${fightRender.quality} / ${fightRender.logical}")
+                        kv("Frames / targets", "${fightRender.totalFrames} / ${fightRender.targets}")
+                    }
                     section("DEVICE")
                     device?.let { d ->
                         kv("Thermal", d.thermalStatus + if (!d.thermalHeadroom.isNaN()) " (headroom %.2f)".format(d.thermalHeadroom) else "")

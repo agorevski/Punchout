@@ -37,6 +37,18 @@ android {
             isShrinkResources = false
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
         }
+        // TEST-ONLY variant: release code/optimisations signed with the local *debug* keystore so it can be
+        // installed side by side with the debug app (`./gradlew :app:assembleReleaseDebugSigned`).
+        // NOT for distribution. Separate applicationId => separate (empty) profiles on the device.
+        create("releaseDebugSigned") {
+            initWith(getByName("release"))
+            signingConfig = signingConfigs.getByName("debug")
+            applicationIdSuffix = ".releasetest"
+            versionNameSuffix = "-release-debugsigned"
+            isDebuggable = false
+            isMinifyEnabled = (project.findProperty("haymaker.minify") as String?)?.toBoolean() ?: false
+            isShrinkResources = isMinifyEnabled
+        }
     }
 
     compileOptions {
@@ -65,6 +77,25 @@ android {
 
 kotlin {
     compilerOptions { jvmTarget.set(JvmTarget.JVM_17) }
+}
+
+// Mode screens render plain mutable controllers (ArcadeFlow, drill/recognition controllers) and refresh them
+// by bumping a state counter. Strong skipping (default since Kotlin 2.0.20) would skip children that receive
+// the same controller instance and show stale UI (device QA: arcade stage/score not updating), so keep the
+// classic stability-based skipping.
+composeCompiler {
+    featureFlags = setOf(org.jetbrains.kotlin.compose.compiler.gradle.ComposeFeatureFlag.StrongSkipping.disabled())
+}
+
+// Privacy: MediaPipe Tasks pulls in Google datatransport (Clearcut usage-stats logging: app id/version, task
+// name, latency stats) and its Firebase encoders. Uploads were already impossible (no INTERNET permission),
+// but events were still queued in a local SQLite DB. Drop the artifacts; the no-op shim in
+// src/main/java/com/google/android/datatransport satisfies MediaPipe's RemoteLoggingClient linkage.
+configurations.configureEach {
+    exclude(group = "com.google.android.datatransport")
+    exclude(group = "com.google.firebase", module = "firebase-encoders")
+    exclude(group = "com.google.firebase", module = "firebase-encoders-json")
+    exclude(group = "com.google.firebase", module = "firebase-encoders-proto")
 }
 
 dependencies {

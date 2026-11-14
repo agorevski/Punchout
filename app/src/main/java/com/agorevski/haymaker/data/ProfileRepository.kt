@@ -195,10 +195,33 @@ class ProfileRepository(
     private fun loadIndex(): ProfileIndex {
         val text = AtomicFileStore.read(File(rootDir, INDEX_FILE)) {
             runCatching { json.decodeFromString<ProfileIndex>(it) }.isSuccess
-        } ?: return ProfileIndex()
+        } ?: return recoverIndex()
         val idx = json.decodeFromString<ProfileIndex>(text)
         val active = idx.activeId?.takeIf { a -> idx.profiles.any { it.id == a } } ?: idx.profiles.firstOrNull()?.id
         return idx.copy(activeId = active)
+    }
+
+    /**
+     * Index and its backup are missing or unreadable: rebuild the profile list from surviving
+     * `profile_<id>.json` documents (name/archetype from the :game section when readable) so a
+     * corrupted index never orphans saves. Returns an empty index on a fresh install.
+     */
+    private fun recoverIndex(): ProfileIndex {
+        val files = rootDir.listFiles { f -> f.name.startsWith("profile_") && (f.name.endsWith(".json") || f.name.endsWith(".json.bak")) }
+            ?: return ProfileIndex()
+        val ids = files.map { it.name.removePrefix("profile_").removeSuffix(".bak").removeSuffix(".json") }.distinct().sorted()
+        val now = clock()
+        val metas = ids.mapNotNull { id ->
+            val doc = readDocument(id) ?: return@mapNotNull null
+            val game = (doc[SECTION_GAME] as? JsonPrimitive)?.takeIf { it.isString }?.content
+                ?.let { runCatching { json.parseToJsonElement(it).jsonObject }.getOrNull() } ?: doc[SECTION_GAME] as? JsonObject
+            fun str(k: String) = (game?.get(k) as? JsonPrimitive)?.takeIf { it.isString }?.content
+            ProfileMeta(id, sanitizeName(str("name") ?: "PLAYER"), now, now, str("archetypeId"))
+        }
+        if (metas.isEmpty()) return ProfileIndex()
+        val idx = ProfileIndex(profiles = metas, activeId = metas.first().id)
+        runCatching { AtomicFileStore.write(File(rootDir, INDEX_FILE), json.encodeToString(ProfileIndex.serializer(), idx)) }
+        return idx
     }
 
     private fun commitIndex(idx: ProfileIndex) {

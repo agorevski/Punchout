@@ -5,6 +5,8 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -179,18 +181,18 @@ private fun NameField(value: String, onChange: (String) -> Unit) {
 fun ArchetypePicker(selected: String, onSelect: (String) -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
         PlayerArchetypes.all.chunked(2).forEach { row ->
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 row.forEach { a ->
                     val sel = a.id == selected
                     Row(
-                        Modifier.weight(1f).background(if (sel) Retro.PanelLight else Retro.Background).border(2.dp, if (sel) Retro.Yellow else Retro.PanelLight)
+                        Modifier.weight(1f).fillMaxHeight().background(if (sel) Retro.PanelLight else Retro.Background).border(2.dp, if (sel) Retro.Yellow else Retro.PanelLight)
                             .clickable(role = Role.RadioButton) { onSelect(a.id) }.padding(6.dp),
                         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp),
                     ) {
                         Portrait(a.look, Modifier.size(44.dp))
                         Column {
                             Text(a.name.removePrefix("The ").uppercase(), color = if (sel) Retro.Yellow else Retro.Cyan, style = MaterialTheme.typography.bodySmall)
-                            Text(a.description, color = Retro.Grey, style = MaterialTheme.typography.labelSmall, maxLines = 3)
+                            Text(a.description, color = Retro.Grey, style = MaterialTheme.typography.labelSmall)
                         }
                     }
                 }

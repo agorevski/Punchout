@@ -1,5 +1,6 @@
 package com.agorevski.haymaker.ui.components
 
+import androidx.activity.compose.BackHandler
 import android.app.Activity
 import android.content.Context
 import android.content.ContextWrapper
@@ -178,6 +179,8 @@ fun BlinkingText(text: String, color: Color, style: TextStyle, modifier: Modifie
 /** Modal panel over a dimmed background (taps outside do nothing unless [onDismiss] given). */
 @Composable
 fun RetroDialog(onDismiss: (() -> Unit)?, border: Color = Retro.Yellow, maxWidth: Dp = 560.dp, content: @Composable () -> Unit) {
+    // System back closes a dismissable dialog instead of leaving the screen underneath it.
+    BackHandler(enabled = onDismiss != null) { onDismiss?.invoke() }
     Box(
         Modifier.fillMaxSize().background(Color(0xCC000000))
             .clickable(remember { MutableInteractionSource() }, null) { onDismiss?.invoke() },

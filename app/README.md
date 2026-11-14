@@ -34,7 +34,9 @@ Package `com.agorevski.haymaker`. Build: `./gradlew :app:assembleDebug` (unit te
   `adb shell settings put global overlay_display_devices 1280x720/320` (clear with `settings delete global overlay_display_devices`).
 - Announcer: on-device `TextToSpeech`, offline voices only (manifest `<queries>` TTS_SERVICE); silent if unavailable.
 - QA: `--es screen fight` (default exhibition vs roster[0]); debug builds also `--ez demo true` (synthetic boxer from
-  `:motion` through a real motion engine — not touch input; no progression is recorded).
+  `:motion` through a real motion engine — not touch input; no progression is recorded). `demo` also applies to fights
+  launched from mode routes (e.g. `--es screen arcade --ez demo true`, then start a run). Add `--ez democam true` to
+  keep the camera + MediaPipe pipeline running under a demo fight (performance load testing).
 
 ## Adding a screen (e.g. the fight)
 1. Add `data object Fight : Screen("fight", usesCamera = true)` (or a data class with args) in `ui/nav/Navigation.kt` and to `Screen.all`.
@@ -63,8 +65,21 @@ Package `com.agorevski.haymaker`. Build: `./gradlew :app:assembleDebug` (unit te
 ## QA shortcuts
 `adb shell am start -n com.agorevski.haymaker/.MainActivity --es screen diagnostics` (any `Screen.route`;
 activity is singleTop so this also works while running). Optional extras: `--es model full|lite`,
-`--es delegate gpu|cpu`, `--es res low|medium|high`. Metrics are logged every 2 s: `adb logcat -s Haymaker`.
+`--es delegate gpu|cpu`, `--es res low|medium|high`. Metrics are logged every 2 s: `adb logcat -s Haymaker`
+(fight render fps / frame-time p50/p95 too). Per-second core-landmark dump (visibility/presence/geometry) for
+phantom-detection debugging: `adb shell setprop log.tag.HaymakerPose DEBUG`.
+
+Install + route race: when the app is in the foreground during `adb install -r`, Android (SystemUI) relaunches it
+with `FLAG_ACTIVITY_CLEAR_TASK` a few hundred ms later; an `am start --es screen ...` that lands before that relaunch
+is delivered to the dying activity record and dropped by the OS (the app never sees it, so it opens on Title).
+Run `adb shell am force-stop com.agorevski.haymaker` *before* installing (or wait ~2 s after install) and the route
+extra is honoured on the first launch.
+
+## Release builds
+`assembleRelease` is unsigned (no keystore in the repo). `./gradlew :app:assembleReleaseDebugSigned [-Phaymaker.minify=true]`
+builds a TEST-ONLY release variant signed with the debug key (`com.agorevski.haymaker.releasetest`, separate data).
 
 ## Privacy
-CAMERA + VIBRATE permissions only (no INTERNET). Frames live only in two reused in-memory bitmaps; nothing is
+CAMERA + VIBRATE permissions only (no INTERNET). MediaPipe's bundled Google datatransport (usage-stats logging) is
+excluded in `build.gradle.kts` and replaced by a no-op shim (`src/main/java/com/google/android/datatransport`). Frames live only in two reused in-memory bitmaps; nothing is
 written to disk. Backups/device-transfer of saves are disabled.

@@ -7,6 +7,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.platform.LocalDensity
@@ -37,6 +38,9 @@ fun SkeletonOverlay(
                 size = androidx.compose.ui.geometry.Size(rect.width(), rect.height()), style = Stroke(2f),
             )
         }
-        drawIntoCanvas { painter.draw(it.nativeCanvas, landmarks, rect) }
+        // Landmarks may lie outside the image (MediaPipe extrapolates); keep them inside the camera frame.
+        clipRect(rect.left, rect.top, rect.right, rect.bottom) {
+            drawIntoCanvas { painter.draw(it.nativeCanvas, landmarks, rect) }
+        }
     }
 }

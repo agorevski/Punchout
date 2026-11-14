@@ -402,8 +402,9 @@ class FightRenderer(private val assets: FightAssets) {
                 for (l in text.wrap("PLAYING ON EXTERNAL DISPLAY", info.w - 8)) { text.draw(c, l, info.x + 4, y, 0xFFFFD23F.toInt()); y += 9 }
                 y += 3
             }
-            if (comboVisible && y + 30 < info.bottom) {
-                drawCombo(c, info.cx, y + 4, combo, f.fx.comboAgeMs, small = true); y += 30
+            val comboH = comboHeight(combo, small = true)
+            if (comboVisible && y + comboH < info.bottom) {
+                drawCombo(c, info.cx, y + 4, combo, f.fx.comboAgeMs, small = true); y += comboH
             }
             if (!comboVisible) for (l in f.statLines) { if (y + 8 > info.bottom - 2) break; text.draw(c, l, info.x + 4, y, 0xFFB0B0D0.toInt()); y += 10 }
             if (L.mode == LayoutMode.COMPACT) {
@@ -440,8 +441,13 @@ class FightRenderer(private val assets: FightAssets) {
         text.draw(c, label, x + 9, y, col)
     }
 
+    private fun comboBase(count: Int, small: Boolean) = when { count >= 6 -> 4; count >= 4 -> 3; else -> 2 } - (if (small) 1 else 0)
+
+    /** Height reserved for [drawCombo] including its pop-in pulse, so following lines never overlap it. */
+    private fun comboHeight(count: Int, small: Boolean) = 4 + (comboBase(count, small) + 2) * 7 + 3 + 9
+
     private fun drawCombo(c: Canvas, cx: Int, y: Int, count: Int, age: Int, small: Boolean) {
-        val base = when { count >= 6 -> 4; count >= 4 -> 3; else -> 2 } - (if (small) 1 else 0)
+        val base = comboBase(count, small)
         val scale = base + (if (age < 110) 1 else 0)
         val col = when { count >= 8 -> 0xFFFF50E0.toInt(); count >= 6 -> 0xFFFF8030.toInt(); count >= 4 -> 0xFFFFE040.toInt(); else -> 0xFFFFFFFF.toInt() }
         text.drawCentered(c, "$count", cx, y, col, scale + 1, outlined = true)

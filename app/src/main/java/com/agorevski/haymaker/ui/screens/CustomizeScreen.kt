@@ -32,6 +32,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.agorevski.haymaker.app
 import com.agorevski.haymaker.audio.MusicTrack
@@ -121,7 +122,7 @@ fun CustomizeScreen(onBack: () -> Unit) {
                                         Portrait(Cosmetics.applyTo(a.look, p.customization, unlocked), Modifier.size(44.dp))
                                         Column {
                                             Text(a.name.removePrefix("The ").uppercase(), color = if (sel) Retro.Yellow else Retro.White, style = MaterialTheme.typography.bodySmall)
-                                            Text(a.description, color = Retro.Grey, style = MaterialTheme.typography.labelSmall, maxLines = 3)
+                                            Text(a.description, color = Retro.Grey, style = MaterialTheme.typography.labelSmall, maxLines = 3, overflow = TextOverflow.Ellipsis)
                                         }
                                     }
                                 }
@@ -136,7 +137,7 @@ fun CustomizeScreen(onBack: () -> Unit) {
                                 val cur = p.customization.get(slot)
                                 Column {
                                     val selItem = Cosmetics.byId(cur)
-                                    Text(selItem?.let { "${it.name}: ${it.description}" } ?: "Archetype default", color = Retro.Cyan, style = MaterialTheme.typography.bodySmall, maxLines = 2)
+                                    Text(selItem?.let { "${it.name}: ${it.description}" } ?: "Archetype default", color = Retro.Cyan, style = MaterialTheme.typography.bodySmall, maxLines = 3, overflow = TextOverflow.Ellipsis)
                                     Spacer(Modifier.height(4.dp))
                                     LazyVerticalGrid(GridCells.Adaptive(if (slot == CosmeticSlot.ENTRANCE) 150.dp else 96.dp), Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                                         if (slot != CosmeticSlot.ENTRANCE) item { ItemTile("DEFAULT", null, cur == null, false, null) { commit(p.copy(customization = p.customization.with(slot, null))) } }

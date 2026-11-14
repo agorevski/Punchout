@@ -8,6 +8,7 @@ import androidx.camera.core.ImageProxy
 import androidx.camera.view.PreviewView
 import androidx.lifecycle.LifecycleOwner
 import com.agorevski.haymaker.Modules
+import com.agorevski.haymaker.POSE_TAG
 import com.agorevski.haymaker.TAG
 import com.agorevski.haymaker.camera.CameraController
 import com.agorevski.haymaker.data.CameraResolution
@@ -228,6 +229,7 @@ object TrackingHub {
     private var lastTracking: TrackingState? = null
     private var lastPublishNanos = 0L
     private var lastLogNanos = 0L
+    private var lastPoseLogNanos = 0L
 
     private fun resetCounters() = analysisExecutor.execute {
         analyzed = 0; inferred = 0; busyDrops = 0; gapDrops = 0; interruptions = 0
@@ -414,6 +416,10 @@ object TrackingHub {
         if (hadPerson && !frame.hasPerson) interruptions++
         hadPerson = frame.hasPerson
 
+        if (frame.hasPerson && now - lastPoseLogNanos > 1_000_000_000L && Log.isLoggable(POSE_TAG, Log.DEBUG)) {
+            lastPoseLogNanos = now
+            Log.d(POSE_TAG, PoseMath.describeCore(landmarks) + " engine=" + lastTracking)
+        }
         latestFrameRef.set(frame)
         _frame.value = frame
         for (l in frameListeners) runCatching { l(frame) }.onFailure { Log.w(TAG, "frame listener", it) }

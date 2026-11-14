@@ -3,8 +3,8 @@
 Required by `INSTRUCTIONS.md` §3 before committing to an architecture. Scope: free, offline, on-device
 motion-controlled retro boxing for Android, benchmarked on a Google Pixel 8 Pro.
 
-Status: **architecture selected (Option B)**. Performance numbers are not yet measured — see
-[Measured results](#measured-results-tbd).
+Status: **architecture selected (Option B)**. Performance measured on the Pixel 8 Pro (2026-11-13) — see
+[Measured results](#measured-results).
 
 ---
 
@@ -133,20 +133,30 @@ and plugin maintenance; Option C would add the same bridge plus runtime and lice
 | External display unavailable or inconsistent | Runtime capability check; phone-only fallback. |
 | ML Kit terms if used as fallback | Keep as fallback only; re-review terms before adopting. |
 
-## Measured results (TBD)
+## Measured results
 
-To be filled by the orchestrator from on-device runs of the diagnostics screen on the Pixel 8 Pro. No values are
-recorded yet.
+Measured on the Pixel 8 Pro (Android SDK 37) on 2026-11-13 by device QA, debug APK, empty room (no person in
+front of the camera), phone on a charger. Fight load = debug synthetic-boxer fight with the live front camera and
+MediaPipe running underneath (`--es screen fight --ez demo true --ez democam true`). Raw logs: `app/build/qa/perf/`
+(not committed); full table in `docs/STATUS.md` → Performance measurements.
 
 | Metric | Value |
 |---|---|
-| Camera frame rate (front, analysis) | TBD |
-| Pose inference time per frame (`inferenceMs`), lite / full / heavy | TBD |
-| Capture-to-punch-event latency (`latencyMs`) | TBD |
-| Render frame rate during fight, with camera running | TBD |
-| Peak memory (camera + model + renderer) | TBD |
-| Thermal behaviour over a 10-minute session | TBD |
-| External display detected and rendering (Pixel 8 Pro + DisplayPort adapter) | TBD |
+| Camera frame rate (front, 640x480 analysis) | 29.4-29.6 fps mean (CameraX AE range 30 fps) |
+| Pose inference time per frame (`inferenceMs`) | GPU: full 23.4 ms, lite 23.2 ms (max ~33 ms); CPU: full 43.7 ms, lite 42.7 ms. Heavy model not shipped/measured. GPU delegate init 5.0-5.5 s (CPU used meanwhile, hot-swapped). |
+| Inference throughput | GPU 30 inferences/s (camera-bound); CPU ~23/s |
+| Camera capture → motion update (`e2eMs`) | GPU 94-98 ms mean (max 120 ms); CPU ~128 ms mean (max 145 ms). Motion engine itself 0.1 ms/frame. |
+| Capture-to-punch-event latency (`latencyMs`) | **Not measured** — needs a real person punching. Synthetic tests: ~39 ms post-peak detection on top of the pipeline latency. |
+| Render frame rate during fight, with camera running | 59.7-60.0 fps mean per run; frame interval p50 16.7 ms, p95 16.7-16.8 ms; tick+render CPU work p50 ~3 ms, p95 ~6.5 ms (budget 16.7 ms); adaptive quality stayed at max. |
+| Memory (camera + model + renderer, fight) | PSS 472-540 MB (Graphics 175-220 MB, native heap ~127 MB, Java heap ~32 MB); RSS 584-650 MB |
+| CPU | app process ~95-120% of one core (of 9) on GPU delegate; ~140-150% on CPU delegate |
+| Thermal behaviour | ~10 min cumulative fight+camera load: thermal status 0 (NONE) throughout, headroom 0.48-0.54, skin sensor ~37 °C. A full 10-minute continuous session was not run. |
+| APK size | debug 56.3 MB; release (unsigned, no R8) 49.4 MB; release with R8 + resource shrinking 41.6 MB |
+| External display detected and rendering (Pixel 8 Pro + DisplayPort adapter) | Not tested with real hardware; verified earlier only with a simulated overlay display (`overlay_display_devices`). |
+
+Conclusion: the native Kotlin pipeline meets the 60 fps rendering target with large headroom while camera +
+GPU inference run at the camera's 30 fps; FULL model on GPU is the right default (LITE gives no measurable speed-up
+on this device, the CPU delegate costs ~30 ms of latency and ~25% throughput).
 
 ## Sources
 

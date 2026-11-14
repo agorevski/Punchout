@@ -16,6 +16,9 @@ import com.agorevski.haymaker.pixelart.PixelImage
 
 const val TAG = "Haymaker"
 
+/** Opt-in per-second pose dump: `adb shell setprop log.tag.HaymakerPose DEBUG`. */
+const val POSE_TAG = "HaymakerPose"
+
 /**
  * Defensive access to the pure-Kotlin modules. Their factories may still be `TODO()` stubs (or may
  * throw while under development); the app must degrade gracefully instead of crashing.

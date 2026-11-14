@@ -26,6 +26,32 @@ data class MotionTuning(
     val degradedHysteresisMs: Float = 150f,
     val highLatencyGapMs: Float = 200f,
     val highLatencyInferenceMs: Float = 100f,
+    /** Minimum consecutive plausible frames (in addition to [lostExitMs]) before leaving LOST. */
+    val lostExitFrames: Int = 10,
+
+    // ---- Skeleton plausibility (phantom-person rejection, see SkeletonPlausibility) ----
+    /** Core landmark (nose/shoulders/hips) MediaPipe presence required to acquire tracking. */
+    val acquireMinPresence: Float = 0.5f,
+    /** Shoulder width range (image-height units) accepted when acquiring. */
+    val acquireMinShoulderWidth: Float = 0.035f,
+    val acquireMaxShoulderWidth: Float = 0.9f,
+    /** Nose height above the shoulder line, in S. */
+    val acquireMinHeadAbove: Float = 0.15f,
+    val acquireMaxHeadAbove: Float = 2.0f,
+    /** Max horizontal nose offset from the shoulder midpoint, in S. */
+    val acquireMaxHeadOffset: Float = 1.0f,
+    /** Vertical shoulder-line to hip-line distance, in S. */
+    val acquireMinTorso: Float = 0.6f,
+    val acquireMaxTorso: Float = 5.0f,
+    val acquireMaxHipRatio: Float = 2.5f,
+    /** Frame-to-frame jumps that indicate a jittery phantom while acquiring. */
+    val acquireMaxScaleJump: Float = 0.25f,
+    val acquireMaxHeadJump: Float = 0.6f,
+    /** Lenient limits applied while tracked (a lock that violates them is dropped like a lost person). */
+    val trackingMinPresence: Float = 0.2f,
+    val trackingMinHeadAbove: Float = -0.8f,
+    val trackingMinTorso: Float = 0.15f,
+    val trackingMaxTorso: Float = 6.0f,
 
     // ---- Punch kinematics ----
     /** Weight of MediaPipe z vs. 2D foreshortening when estimating wrist depth (0..1). */
