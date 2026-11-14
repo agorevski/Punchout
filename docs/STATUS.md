@@ -23,7 +23,7 @@ Test device: Pixel 8 Pro via `adb connect 192.168.50.243:42259` (Android SDK 37)
 | Wave | Todo | Model | Status |
 |---|---|---|---|
 | 0 | Contracts + scaffolding (orchestrator) | — | DONE |
-| 1 | motion-engine (agent 1b164e0f) | opus | in_progress |
+| 1 | motion-engine (agent 1b164e0f) | opus | DONE |
 | 1 | game-engine (agent ef8801ba) | opus | in_progress |
 | 1 | pixelart-gen (agent 743420dd) | opus | in_progress |
 | 1 | audio-gen (agent 4e09ee7a) | sonnet | DONE |
@@ -38,6 +38,7 @@ Test device: Pixel 8 Pro via `adb connect 192.168.50.243:42259` (Android SDK 37)
 - Contracts compile (`./gradlew :game:compileKotlin :audio:compileKotlin`).
 
 ## Test results
+- :motion — 39 tests pass; synthetic randomized accuracy 99.0% (480 movements, 0.67 FP/min, ~39ms post-peak latency). Real-camera accuracy NOT yet measured. Engine starts in LOST until 700ms of good frames.
 - :audio — 9 tests pass (render ~0.9% realtime, zero-alloc render loop).
 _(none yet)_
 

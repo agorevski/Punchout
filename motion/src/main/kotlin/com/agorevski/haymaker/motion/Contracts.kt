@@ -165,6 +165,12 @@ data class CalibrationProfile(
     val punchThresholdScale: Float = 1f,
     val defenseThresholdScale: Float = 1f,
     val calibrated: Boolean = false,
+    /** Hip width (left hip to right hip), image units. */
+    val hipWidth: Float = 0.13f,
+    /** Typical wrist height in the relaxed fighting stance (image y). */
+    val neutralWristY: Float = 0.33f,
+    /** Measured duck depth: nose drop as a fraction of torso length (0 = not measured). */
+    val duckDepth: Float = 0f,
 )
 
 /** The deterministic recognition engine. Not thread-safe; feed from a single thread. */

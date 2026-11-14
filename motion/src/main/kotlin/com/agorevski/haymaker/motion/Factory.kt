@@ -26,7 +26,8 @@ interface FrameQualityChecker {
 
 /** ENTRY POINT (implemented by :motion owner; stubs replaced). */
 object Motion {
-    fun createEngine(calibration: CalibrationProfile = CalibrationProfile()): MotionEngine = TODO("motion engine")
-    fun createCalibrator(): Calibrator = TODO("calibrator")
-    fun qualityChecker(): FrameQualityChecker = TODO("quality checker")
+    fun createEngine(calibration: CalibrationProfile = CalibrationProfile()): MotionEngine =
+        com.agorevski.haymaker.motion.engine.GeometricMotionEngine(calibration)
+    fun createCalibrator(): Calibrator = com.agorevski.haymaker.motion.calibration.GuidedCalibrator()
+    fun qualityChecker(): FrameQualityChecker = com.agorevski.haymaker.motion.quality.DefaultFrameQualityChecker()
 }
