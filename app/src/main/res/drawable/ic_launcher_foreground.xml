@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Original simple pixel boxing-glove icon. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp"
+    android:viewportWidth="27" android:viewportHeight="27">
+    <path android:fillColor="#FFE63946" android:pathData="M9,7h8v1h2v2h1v6h-1v2h-2v1h-8v-1h-1v-3h-1v-5h1v-2h1z" />
+    <path android:fillColor="#FFFFFFFF" android:pathData="M9,19h8v2h-8z" />
+    <path android:fillColor="#FFFF8A90" android:pathData="M10,9h3v1h-3z" />
+    <path android:fillColor="#FFB02030" android:pathData="M8,13h3v1h-3z" />
+</vector>

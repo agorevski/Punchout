@@ -1,0 +1,55 @@
+package com.agorevski.haymaker.ui.nav
+
+import androidx.compose.runtime.mutableStateListOf
+import androidx.lifecycle.ViewModel
+
+/**
+ * Every destination in the app. To add a screen: add an entry here, then map it in
+ * `ScreenHost` (ui/nav/ScreenHost.kt). [usesCamera] documents which screens run the tracking
+ * pipeline (those screens call `CameraSession()`); [route] is also accepted by the debug intent
+ * extra: `adb shell am start -n com.agorevski.haymaker/.MainActivity --es screen <route>`.
+ */
+sealed class Screen(val route: String, val usesCamera: Boolean = false) {
+    data object Title : Screen("title")
+    data object Permission : Screen("permission")
+    data object Profiles : Screen("profiles")
+    data object MainMenu : Screen("menu")
+    data object Calibration : Screen("calibration", usesCamera = true)
+    data object Diagnostics : Screen("diagnostics", usesCamera = true)
+    data object Settings : Screen("settings")
+
+    // Next wave fills these in (currently routed to ComingSoonScreen):
+    data object Career : Screen("career")
+    data object Arcade : Screen("arcade")
+    data object Training : Screen("training", usesCamera = true)
+    data object Customize : Screen("customize")
+
+    companion object {
+        val all: List<Screen> by lazy {
+            listOf(Title, Permission, Profiles, MainMenu, Calibration, Diagnostics, Settings, Career, Arcade, Training, Customize)
+        }
+        fun fromRoute(route: String?): Screen? = all.firstOrNull { it.route.equals(route, ignoreCase = true) }
+    }
+}
+
+/** Simple back-stack navigator (state survives rotation: activity handles config changes and this lives in a ViewModel). */
+class Navigator(start: Screen = Screen.Title) : ViewModel() {
+    val backStack = mutableStateListOf(start)
+    val current: Screen get() = backStack.last()
+
+    fun navigate(screen: Screen) {
+        if (current != screen) backStack += screen
+    }
+
+    /** Replace the whole stack (e.g. after first-run flow). */
+    fun reset(vararg stack: Screen) {
+        backStack.clear(); backStack.addAll(stack.ifEmpty { arrayOf(Screen.MainMenu) })
+    }
+
+    /** @return false if there is nothing to pop (caller should finish the activity). */
+    fun back(): Boolean {
+        if (backStack.size <= 1) return false
+        backStack.removeAt(backStack.lastIndex)
+        return true
+    }
+}
