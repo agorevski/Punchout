@@ -23,12 +23,12 @@ Test device: Pixel 8 Pro via `adb connect 192.168.50.243:42259` (Android SDK 37)
 | Wave | Todo | Model | Status |
 |---|---|---|---|
 | 0 | Contracts + scaffolding (orchestrator) | — | DONE |
-| 1 | motion-engine | opus | pending |
-| 1 | game-engine | opus | pending |
-| 1 | pixelart-gen | opus | pending |
-| 1 | audio-gen | sonnet | pending |
-| 1 | app-platform (camera, MediaPipe, calibration/diagnostics UI, persistence, shell) | opus | pending |
-| 1 | docs-research (tech assessment, licenses, AGENTS.md) | haiku | pending |
+| 1 | motion-engine (agent 1b164e0f) | opus | in_progress |
+| 1 | game-engine (agent ef8801ba) | opus | in_progress |
+| 1 | pixelart-gen (agent 743420dd) | opus | in_progress |
+| 1 | audio-gen (agent 4e09ee7a) | sonnet | in_progress |
+| 1 | app-platform (agent b384f48d) (camera, MediaPipe, calibration/diagnostics UI, persistence, shell) | opus | in_progress |
+| 1 | docs-research (agent bbdb6bb4) (tech assessment, licenses, AGENTS.md) | haiku | DONE |
 | 2 | fight-screen integration (renderer, HUD, audio, haptics, pause/fairness) | opus | pending |
 | 2 | menus & modes (career, arcade, training gym, customization, profiles, settings, ext display) | opus | pending |
 | 3 | device QA on Pixel 8 Pro + fixes | sonnet/opus | pending |
