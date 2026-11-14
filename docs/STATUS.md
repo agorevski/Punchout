@@ -27,10 +27,10 @@ Test device: Pixel 8 Pro via `adb connect 192.168.50.243:42259` (Android SDK 37)
 | 1 | game-engine (agent ef8801ba) | opus | DONE |
 | 1 | pixelart-gen (agent 743420dd) | opus | DONE |
 | 1 | audio-gen (agent 4e09ee7a) | sonnet | DONE |
-| 1 | app-platform (agent b384f48d) (camera, MediaPipe, calibration/diagnostics UI, persistence, shell) | opus | in_progress |
+| 1 | app-platform (agent b384f48d) (camera, MediaPipe, calibration/diagnostics UI, persistence, shell) | opus | DONE |
 | 1 | docs-research (agent bbdb6bb4) (tech assessment, licenses, AGENTS.md) | haiku | DONE |
-| 2 | fight-screen integration (renderer, HUD, audio, haptics, pause/fairness) | opus | pending |
-| 2 | menus & modes (career, arcade, training gym, customization, profiles, settings, ext display) | opus | pending |
+| 2 | fight-screen (agent 76ba30a5) integration (renderer, HUD, audio, haptics, pause/fairness) | opus | in_progress |
+| 2 | menus & modes (agent 5d4d9f5f) (career, arcade, training gym, customization, profiles, settings, ext display) | opus | in_progress |
 | 3 | device QA on Pixel 8 Pro + fixes | sonnet/opus | pending |
 | 3 | final docs/README/status | haiku | pending |
 
@@ -45,6 +45,7 @@ Test device: Pixel 8 Pro via `adb connect 192.168.50.243:42259` (Android SDK 37)
 _(none yet)_
 
 ## Performance measurements
+- Pixel 8 Pro, no person, full model GPU 480x640: camera ~29.5fps, inference ~29-30fps, 25-33ms; motion engine ~0.15ms; capture→result ~100-110ms; app mem ~380-500MB; thermal normal over 2 min. CPU delegate 40-55ms. GPU init 5-7s (starts CPU, hot-swaps).
 _(none yet)_
 
 ## Known issues
@@ -52,3 +53,4 @@ _(none yet)_
 
 ## Log
 - 2026-11-13: Scaffolding + contracts committed. Wave 1 dispatched.
+- 2026-11-13: Wave 1 complete & committed (motion, game, pixelart, audio, app platform, docs). APK builds; on-device pipeline: ~30 inference FPS GPU (full model), ~25-33ms inference, ~100-110ms capture→result, MediaPipe upgraded to 0.10.35 (16KB pages). Added FightHandoff + GameProfileStore shared bridges and Wave 2 routes. Wave 2 dispatched (fight-screen, menus-modes).
