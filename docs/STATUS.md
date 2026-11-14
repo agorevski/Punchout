@@ -29,10 +29,10 @@ Test device: Pixel 8 Pro via `adb connect 192.168.50.243:42259` (Android SDK 37)
 | 1 | audio-gen (agent 4e09ee7a) | sonnet | DONE |
 | 1 | app-platform (agent b384f48d) (camera, MediaPipe, calibration/diagnostics UI, persistence, shell) | opus | DONE |
 | 1 | docs-research (agent bbdb6bb4) (tech assessment, licenses, AGENTS.md) | haiku | DONE |
-| 2 | fight-screen (agent 76ba30a5) integration (renderer, HUD, audio, haptics, pause/fairness) | opus | DONE (uncommitted until menus done) |
-| 2 | menus & modes (agent 5d4d9f5f) (career, arcade, training gym, customization, profiles, settings, ext display) | opus | in_progress |
-| 3 | device QA on Pixel 8 Pro + fixes | sonnet/opus | pending |
-| 3 | final docs/README/status | haiku | pending |
+| 2 | fight-screen (agent 76ba30a5) integration (renderer, HUD, audio, haptics, pause/fairness) | opus | DONE |
+| 2 | menus & modes (agent 5d4d9f5f) (career, arcade, training gym, customization, profiles, settings, ext display) | opus | DONE |
+| 3 | device QA (agent 98725624) on Pixel 8 Pro + fixes | sonnet/opus | in_progress |
+| 3 | final docs (agent 1a9f1223)/README/status | haiku | in_progress |
 
 ## Build status
 - Contracts compile (`./gradlew :game:compileKotlin :audio:compileKotlin`).
@@ -55,3 +55,4 @@ _(none yet)_
 - 2026-11-13: Scaffolding + contracts committed. Wave 1 dispatched.
 - 2026-11-13: Wave 1 complete & committed (motion, game, pixelart, audio, app platform, docs). APK builds; on-device pipeline: ~30 inference FPS GPU (full model), ~25-33ms inference, ~100-110ms capture→result, MediaPipe upgraded to 0.10.35 (16KB pages). Added FightHandoff + GameProfileStore shared bridges and Wave 2 routes. Wave 2 dispatched (fight-screen, menus-modes).
 - Fight screen done: 60fps (2-5ms/frame) on Pixel 8 Pro with live camera; synthetic demo fight (debug `--es screen fight --ez demo true`) ran intro→KO→result in both orientations; tracking-pause works with no person; external display verified via simulated overlay display. Screenshots: session files/fight-screenshots/. TODO: render FPS on Diagnostics screen (RenderMetrics.stats).
+- Wave 2 committed. Full suite: motion 39, game 57, pixelart 21, audio 9, app 42 tests — all pass; debug APK builds. Wave 3 dispatched (device QA/hardening opus; delivery docs sonnet). Open items for QA: --es screen first-launch bug, render FPS on diagnostics, phantom-person detections in empty room.
