@@ -22,6 +22,7 @@ is included in the APK; "build/test only" means it is not in the APK.
 | JUnit 4 | 4.13.2 | `:motion`, `:game`, `:pixelart`, `:audio`, `:app` tests | Build/test only | EPL-1.0 | Not shipped. |
 | AndroidX test ext-junit | 1.2.1 | `:app` instrumented tests | Build/test only | Apache-2.0 | Not shipped. |
 | AndroidX test runner | 1.6.2 | `:app` instrumented tests | Build/test only | Apache-2.0 | Not shipped. |
+| AndroidX Espresso core | 3.7.0 | `:app` Compose instrumented tests | Build/test only | Apache-2.0 | Compatible with the Pixel's Android 17 input service. Not shipped. |
 | Compose UI test (junit4, test-manifest) | via BOM | `:app` tests | Build/test only | Apache-2.0 | Not shipped. |
 | Press Start 2P (pixel font, CodeMan38) | bundled `.ttf` | `:app` | Shipped (`app/src/main/res/font/press_start_2p.ttf`) | SIL OFL-1.1 | Full text in `app/src/main/assets/licenses/OFL-PressStart2P.txt`; inventory in `app/src/main/assets/licenses/README.md`. |
 

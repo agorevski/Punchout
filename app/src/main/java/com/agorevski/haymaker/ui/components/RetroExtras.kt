@@ -28,6 +28,10 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
@@ -44,6 +48,8 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
@@ -87,15 +93,17 @@ fun rememberMenuFx(): MenuFx { val ctx = LocalContext.current; return remember(c
 /** Horizontally scrollable tab strip. */
 @Composable
 fun <T> RetroTabs(options: List<T>, selected: T, name: (T) -> String, onSelect: (T) -> Unit, modifier: Modifier = Modifier, color: Color = Retro.Yellow, badge: (T) -> String? = { null }) {
-    Row(modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+    Row(modifier.horizontalScroll(rememberScrollState()).selectableGroup(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         for (o in options) {
             val sel = o == selected
             val b = badge(o)
-            Text(
-                name(o) + (b?.let { " $it" } ?: ""), color = if (sel) Retro.Background else color, style = MaterialTheme.typography.bodyMedium,
-                modifier = Modifier.background(if (sel) color else Retro.Panel).border(2.dp, color)
-                    .clickable(role = Role.Tab) { onSelect(o) }.padding(horizontal = 10.dp, vertical = 10.dp),
-            )
+            Box(
+                Modifier.heightIn(min = MinTouch).background(if (sel) color else Retro.Panel).border(2.dp, if (sel) color else color.copy(alpha = 0.55f))
+                    .selectable(selected = sel, role = Role.Tab) { onSelect(o) }.padding(horizontal = 12.dp, vertical = 8.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(name(o) + (b?.let { " $it" } ?: ""), color = if (sel) Retro.Ink else color, style = MaterialTheme.typography.labelLarge)
+            }
         }
     }
 }
@@ -182,14 +190,14 @@ fun RetroDialog(onDismiss: (() -> Unit)?, border: Color = Retro.Yellow, maxWidth
     // System back closes a dismissable dialog instead of leaving the screen underneath it.
     BackHandler(enabled = onDismiss != null) { onDismiss?.invoke() }
     Box(
-        Modifier.fillMaxSize().background(Color(0xCC000000))
+        Modifier.fillMaxSize().background(Retro.Ink.copy(alpha = 0.86f))
             .clickable(remember { MutableInteractionSource() }, null) { onDismiss?.invoke() },
         contentAlignment = Alignment.Center,
     ) {
         Box(
             Modifier.padding(16.dp).widthIn(max = maxWidth).fillMaxWidth()
                 .clickable(remember { MutableInteractionSource() }, null) { }
-                .background(Retro.Panel).border(3.dp, border).padding(16.dp),
+                .background(Retro.Panel).border(3.dp, border).padding(3.dp).border(1.dp, border.copy(alpha = 0.35f)).padding(13.dp),
         ) {
             Column(Modifier.verticalScroll(rememberScrollState())) { content() }
         }
@@ -199,10 +207,16 @@ fun RetroDialog(onDismiss: (() -> Unit)?, border: Color = Retro.Yellow, maxWidth
 @Composable
 fun SectionTitle(text: String, color: Color = Retro.Yellow, modifier: Modifier = Modifier) {
     Column(modifier.fillMaxWidth()) {
-        Spacer(Modifier.height(8.dp))
-        Text(text, color = color, style = MaterialTheme.typography.titleMedium)
-        Spacer(Modifier.height(4.dp))
-        Box(Modifier.fillMaxWidth().height(3.dp).background(color.copy(alpha = 0.5f)))
+        Spacer(Modifier.height(10.dp))
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.size(8.dp).background(color))
+            Spacer(Modifier.width(8.dp))
+            Text(text, color = color, style = MaterialTheme.typography.titleMedium, modifier = Modifier.semantics { heading() })
+        }
+        Spacer(Modifier.height(6.dp))
+        Box(Modifier.fillMaxWidth().height(2.dp).background(color.copy(alpha = 0.6f)))
+        Spacer(Modifier.height(1.dp))
+        Box(Modifier.fillMaxWidth().height(1.dp).background(Retro.Rule))
         Spacer(Modifier.height(6.dp))
     }
 }

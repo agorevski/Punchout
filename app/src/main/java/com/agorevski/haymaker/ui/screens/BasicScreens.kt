@@ -13,6 +13,27 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.size
 import androidx.compose.ui.graphics.graphicsLayer
 import com.agorevski.haymaker.game.PlayerArchetypes
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
+import com.agorevski.haymaker.game.Career
+import com.agorevski.haymaker.game.Game
+import com.agorevski.haymaker.game.OpponentRoster
+import com.agorevski.haymaker.pixelart.OpponentPose
+import com.agorevski.haymaker.ui.art.AnimatedOpponent
+import com.agorevski.haymaker.ui.components.Masthead
+import com.agorevski.haymaker.ui.components.MinTouch
+import com.agorevski.haymaker.ui.components.ProgramCard
+import com.agorevski.haymaker.ui.components.ProgramEntry
+import com.agorevski.haymaker.ui.components.ProgramRibbon
+import com.agorevski.haymaker.ui.components.ProgramSection
+import com.agorevski.haymaker.ui.components.RingRopes
+import com.agorevski.haymaker.ui.components.RingsideBackdrop
 import com.agorevski.haymaker.ui.art.Portrait
 import com.agorevski.haymaker.ui.components.ApplyOrientationPreference
 import com.agorevski.haymaker.ui.components.BlinkingText
@@ -20,7 +41,6 @@ import com.agorevski.haymaker.ui.components.RetroDialog
 import com.agorevski.haymaker.ui.components.SectionTitle
 import com.agorevski.haymaker.ui.modes.blurb
 import com.agorevski.haymaker.ui.modes.lookOf
-import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
@@ -38,10 +58,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.lazy.grid.GridCells
-import androidx.compose.foundation.lazy.grid.GridItemSpan
-import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
-import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
@@ -111,21 +127,67 @@ fun TitleScreen(onStart: () -> Unit) {
     val ctx = LocalContext.current
     ApplyOrientationPreference()
     LaunchedEffect(Unit) { ctx.app.audio.playMusic(MusicTrack.INTRO) }
-    val blink by rememberInfiniteTransition(label = "blink").animateFloat(
-        1f, 0f, infiniteRepeatable(tween(600), RepeatMode.Reverse), label = "blinkA",
-    )
-    Box(
-        Modifier.fillMaxSize().background(Retro.Background).safeDrawingPadding()
-            .clickable { ctx.app.audio.playSfx(Sfx.MENU_SELECT); ctx.app.haptics.click(); onStart() },
-        contentAlignment = Alignment.Center,
+    val start: () -> Unit = { ctx.app.audio.playSfx(Sfx.MENU_SELECT); ctx.app.haptics.click(); onStart() }
+    RingsideBackdrop(
+        Modifier.clickable(remember { MutableInteractionSource() }, indication = null, onClickLabel = "Start", onClick = start),
     ) {
-        Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(28.dp), modifier = Modifier.padding(24.dp)) {
-            Logo()
-            Text("TAP TO START", color = Retro.White.copy(alpha = blink), style = MaterialTheme.typography.titleMedium)
-            Text(
-                "Your body is the controller.\nCamera stays on this device.", color = Retro.Grey,
-                style = MaterialTheme.typography.bodySmall, textAlign = TextAlign.Center,
-            )
+        BoxWithConstraints(Modifier.fillMaxSize().safeDrawingPadding()) {
+            val landscape = maxWidth > maxHeight
+            val minH = maxHeight
+            val billing = @Composable {
+                Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text("TONIGHT'S MAIN EVENT", color = Retro.Teal, style = MaterialTheme.typography.labelMedium)
+                    Text("STARRING YOU", color = Retro.Gold, style = MaterialTheme.typography.headlineMedium, textAlign = TextAlign.Center)
+                    Text(
+                        "vs. an all-original roster of contenders", color = Retro.Paper,
+                        style = MaterialTheme.typography.bodyMedium, textAlign = TextAlign.Center,
+                    )
+                }
+            }
+            val callToAction = @Composable {
+                Column(
+                    Modifier.widthIn(max = 440.dp).fillMaxWidth(),
+                    horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(14.dp),
+                ) {
+                    RingRopes(Modifier.fillMaxWidth().height(40.dp))
+                    RetroButton(
+                        "STEP INTO THE RING", start, Modifier.fillMaxWidth(), color = Retro.Gold, filled = true,
+                        subtitle = "Your body is the controller",
+                    )
+                    BlinkingText(
+                        "TAP ANYWHERE TO START", Retro.Paper, MaterialTheme.typography.labelMedium, periodMs = 700,
+                        modifier = Modifier.clearAndSetSemantics { },
+                    )
+                    Text(
+                        "Camera is processed on this device.\nNothing is recorded or uploaded.", color = Retro.Grey,
+                        style = MaterialTheme.typography.bodySmall, textAlign = TextAlign.Center,
+                    )
+                }
+            }
+            if (landscape) {
+                Row(
+                    Modifier.fillMaxSize().verticalScroll(rememberScrollState()).heightIn(min = minH).padding(horizontal = 24.dp, vertical = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(28.dp),
+                ) {
+                    Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Masthead("ONE NIGHT ONLY", "LIVE ON THIS DEVICE")
+                        Logo(Modifier.widthIn(max = 420.dp))
+                        billing()
+                    }
+                    Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) { callToAction() }
+                }
+            } else {
+                Column(
+                    Modifier.fillMaxSize().verticalScroll(rememberScrollState()).heightIn(min = minH).padding(horizontal = 24.dp, vertical = 16.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(22.dp, Alignment.CenterVertically),
+                ) {
+                    Masthead("ONE NIGHT ONLY", "LIVE ON THIS DEVICE", Modifier.widthIn(max = 560.dp))
+                    Logo(Modifier.widthIn(max = 520.dp))
+                    billing()
+                    callToAction()
+                }
+            }
         }
     }
 }
@@ -187,106 +249,157 @@ fun MainMenuScreen(onNavigate: (Screen) -> Unit) {
     ApplyOrientationPreference()
     LaunchedEffect(Unit) { app.audio.playMusic(MusicTrack.MENU) }
     val go: (Screen) -> Unit = { app.audio.playSfx(Sfx.MENU_SELECT); app.haptics.click(); onNavigate(it) }
-    data class Entry(val label: String, val sub: String, val screen: Screen, val color: androidx.compose.ui.graphics.Color)
-    val entries = listOf(
-        Entry("CAREER", gp?.let { "Record ${it.career.wins}-${it.career.losses}-${it.career.draws}" } ?: "Fight for the belt", Screen.Career, Retro.Red),
-        Entry("ARCADE", gp?.arcade?.bestScore?.takeIf { it > 0 }?.let { "Best %,d".format(it) } ?: "Endless gauntlet", Screen.Arcade, Retro.Red),
-        Entry("TRAINING GYM", "Drills, sparring, tests", Screen.Training, Retro.Yellow),
-        Entry("CUSTOMIZE", "Your boxer's look", Screen.Customize, Retro.Yellow),
-        Entry("HIGH SCORES", "Records & achievements", Screen.HighScores, Retro.Yellow),
-        Entry("PROFILES", "Switch / create player", Screen.Profiles, Retro.Cyan),
-        Entry("SETTINGS", "Difficulty, audio, display", Screen.Settings, Retro.Cyan),
-        Entry("CALIBRATE", if (calibrated) "Calibrated - tap to redo" else "Needed before fighting!", Screen.Calibration, if (calibrated) Retro.Green else Retro.Cyan),
+
+    val look = remember(gp) { lookOf(gp) }
+    val next = remember(gp) { gp?.let { Career.nextOpponent(it.career) } }
+    val champion = gp != null && next == null
+    val headliner = next ?: if (champion) Game.roster.last() else Game.roster.first()
+    val league = OpponentRoster.leagues.getOrNull(headliner.league)?.name
+    val record = gp?.career?.let { "${it.wins}-${it.losses}-${it.draws}" }
+    val boutNo = gp?.career?.let { it.wins + it.losses + it.draws + 1 } ?: 1
+    val needsCalibration = active != null && !calibrated
+    val playerName = active?.name ?: "YOU"
+
+    data class Entry(val title: String, val sub: String, val screen: Screen, val accent: Color, val alert: Boolean = false)
+    val undercard = listOf(
+        Entry("ARCADE", gp?.arcade?.bestScore?.takeIf { it > 0 }?.let { "Endless gauntlet - best %,d".format(it) } ?: "Endless gauntlet", Screen.Arcade, Retro.Red),
+        Entry("TRAINING GYM", "Drills, sparring, tests", Screen.Training, Retro.Teal),
+    )
+    val backstage = listOf(
+        Entry("CALIBRATE", if (calibrated) "Calibrated - tap to redo" else "Needed before fighting!", Screen.Calibration, if (calibrated) Retro.Green else Retro.Red, alert = needsCalibration),
+        Entry("CUSTOMIZE", "Your boxer's look", Screen.Customize, Retro.Gold),
+        Entry("HIGH SCORES", "Records & achievements", Screen.HighScores, Retro.Gold),
+        Entry("PROFILES", "Switch / create player", Screen.Profiles, Retro.Teal),
+        Entry("SETTINGS", "Difficulty, audio, display", Screen.Settings, Retro.Teal),
         Entry("DIAGNOSTICS", "Tracking & performance", Screen.Diagnostics, Retro.Grey),
     )
-    val profileCard = @Composable { m: Modifier ->
+
+    val corner = @Composable { m: Modifier ->
         Row(
-            m.background(Retro.Panel).border(2.dp, Retro.PanelLight).clickable { go(Screen.Profiles) }.padding(8.dp),
+            m.heightIn(min = 64.dp).background(Retro.Panel).border(2.dp, Retro.Rule)
+                .clickable(role = Role.Button, onClickLabel = "Switch or create profile") { go(Screen.Profiles) }
+                .padding(8.dp),
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            val look = remember(gp) { lookOf(gp) }
             Portrait(look, Modifier.size(48.dp))
-            Column(Modifier.weight(1f)) {
-                Text(active?.name ?: "NO PROFILE", color = Retro.Yellow, style = MaterialTheme.typography.bodyLarge)
-                Text(gp?.let { PlayerArchetypes.byId(it.archetypeId).name.uppercase() } ?: "Tap to create", color = Retro.Grey, style = MaterialTheme.typography.bodySmall)
-                gp?.career?.belts?.lastOrNull()?.let { Text(it.uppercase(), color = Retro.Cyan, style = MaterialTheme.typography.bodySmall) }
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text("YOUR CORNER", color = Retro.Teal, style = MaterialTheme.typography.labelMedium)
+                Text(active?.name ?: "NO PROFILE", color = Retro.Gold, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                val details = gp?.let { listOfNotNull(PlayerArchetypes.byId(it.archetypeId).name, it.career.belts.lastOrNull()).joinToString("  ·  ") }
+                Text(details ?: "Tap to create a profile", color = Retro.Grey, style = MaterialTheme.typography.bodySmall)
             }
+            Text("SWITCH", color = Retro.Teal, style = MaterialTheme.typography.labelMedium, modifier = Modifier.clearAndSetSemantics { })
         }
     }
-    val warning = @Composable { m: Modifier ->
-        if (active != null && !calibrated) {
-            Row(
-                m.background(Retro.Red.copy(alpha = 0.18f)).border(2.dp, Retro.Red).clickable { go(Screen.Calibration) }.padding(8.dp),
-                verticalAlignment = Alignment.CenterVertically,
+
+    val hero = @Composable { m: Modifier, spriteHeight: Dp ->
+        ProgramCard(m) {
+            ProgramRibbon(if (champion) "TITLE DEFENSE" else "MAIN EVENT", detail = league)
+            Box(
+                Modifier.fillMaxWidth().height(spriteHeight)
+                    .clearAndSetSemantics { contentDescription = "$playerName versus ${headliner.name}" },
             ) {
-                BlinkingText("! ", Retro.Red, MaterialTheme.typography.titleMedium)
-                Text("CALIBRATION NEEDED - tap to calibrate (30 s)", color = Retro.White, style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f))
+                RingRopes(Modifier.fillMaxWidth().fillMaxHeight(0.62f).align(Alignment.BottomCenter).padding(horizontal = 6.dp))
+                Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
+                    AnimatedOpponent(look, OpponentPose.IDLE, Modifier.weight(1f).fillMaxHeight(), fps = 5f)
+                    BlinkingText("VS", Retro.Red, MaterialTheme.typography.headlineMedium, periodMs = 700)
+                    AnimatedOpponent(headliner.look, OpponentPose.TAUNT, Modifier.weight(1f).fillMaxHeight(), fps = 4f)
+                }
             }
+            Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text(playerName.uppercase(), color = Retro.Gold, style = MaterialTheme.typography.titleSmall)
+                    Text(record?.let { "Record $it" } ?: "Making a debut", color = Retro.Grey, style = MaterialTheme.typography.bodySmall)
+                }
+                Column(Modifier.weight(1f), horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text(headliner.name.uppercase(), color = Retro.Paper, style = MaterialTheme.typography.titleSmall, textAlign = TextAlign.End)
+                    Text("\"${headliner.nickname}\"", color = Retro.Teal, style = MaterialTheme.typography.bodySmall, textAlign = TextAlign.End)
+                }
+            }
+            if (needsCalibration) {
+                Row(
+                    Modifier.fillMaxWidth().padding(horizontal = 10.dp).heightIn(min = MinTouch)
+                        .background(Retro.Red.copy(alpha = 0.18f)).border(2.dp, Retro.Red)
+                        .clickable(role = Role.Button, onClickLabel = "Calibrate") { go(Screen.Calibration) }
+                        .padding(horizontal = 8.dp, vertical = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    BlinkingText("!", Retro.Red, MaterialTheme.typography.titleMedium, modifier = Modifier.clearAndSetSemantics { })
+                    Text("CALIBRATION NEEDED - tap to calibrate (30 s)", color = Retro.Paper, style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f))
+                }
+            }
+            RetroButton(
+                "STEP INTO THE RING", { go(Screen.Career) },
+                Modifier.fillMaxWidth().padding(start = 10.dp, top = 10.dp, end = 6.dp, bottom = 6.dp),
+                color = Retro.Gold, filled = true,
+                subtitle = "CAREER  ·  " + (record?.let { "Record $it" } ?: "Fight for the belt"),
+            )
         }
     }
+
+    val listing = @Composable { m: Modifier ->
+        Column(m) {
+            ProgramSection("ON THE UNDERCARD", color = Retro.Red)
+            undercard.forEachIndexed { i, e -> ProgramEntry(i + 1, e.title, e.sub, { go(e.screen) }, accent = e.accent, alert = e.alert) }
+            ProgramSection("BACKSTAGE", color = Retro.Teal)
+            backstage.forEachIndexed { i, e -> ProgramEntry(undercard.size + i + 1, e.title, e.sub, { go(e.screen) }, accent = e.accent, alert = e.alert) }
+        }
+    }
+
     val privacyLink = @Composable { m: Modifier ->
         Text(
             "PRIVACY: camera is processed on this device only - tap for details", color = Retro.Grey, style = MaterialTheme.typography.labelSmall,
-            textAlign = TextAlign.Center, modifier = m.clickable { app.audio.playSfx(Sfx.MENU_MOVE); privacy = true }.padding(8.dp),
+            textAlign = TextAlign.Center,
+            modifier = m.heightIn(min = MinTouch)
+                .clickable(role = Role.Button, onClickLabel = "Show privacy details") { app.audio.playSfx(Sfx.MENU_MOVE); privacy = true }
+                .padding(horizontal = 8.dp, vertical = 14.dp),
         )
     }
-    Box(Modifier.fillMaxSize().background(Retro.Background).safeDrawingPadding()) {
-        BoxWithConstraints(Modifier.fillMaxSize()) {
-            val landscape = maxWidth > maxHeight
-            if (landscape) {
-                Row(Modifier.fillMaxSize().padding(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Column(Modifier.weight(0.9f).fillMaxHeight().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                        Spacer(Modifier.height(8.dp))
-                        Logo()
-                        profileCard(Modifier.fillMaxWidth())
-                        warning(Modifier.fillMaxWidth())
-                        privacyLink(Modifier.fillMaxWidth())
-                    }
-                    LazyVerticalGrid(
-                        columns = GridCells.Fixed(2), modifier = Modifier.weight(1.1f).fillMaxHeight(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp),
+
+    RingsideBackdrop {
+        BoxWithConstraints(Modifier.fillMaxSize().safeDrawingPadding()) {
+            val masthead = @Composable { m: Modifier -> Masthead("HAYMAKER FIGHT NIGHT", "BOUT No. $boutNo", m) }
+            val screenHeight = maxHeight
+            if (maxWidth > maxHeight) {
+                Row(Modifier.fillMaxSize().padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(20.dp)) {
+                    Column(
+                        Modifier.weight(1.1f).fillMaxHeight().verticalScroll(rememberScrollState()),
+                        horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp),
                     ) {
-                        item(span = { GridItemSpan(maxLineSpan) }) { Spacer(Modifier.height(4.dp)) }
-                        items(entries) { e -> RetroButton(e.label, { go(e.screen) }, Modifier.fillMaxWidth(), color = e.color, subtitle = e.sub) }
+                        Spacer(Modifier.height(2.dp))
+                        masthead(Modifier.fillMaxWidth())
+                        Logo(Modifier.widthIn(max = 300.dp))
+                        hero(Modifier.fillMaxWidth(), if (screenHeight > 480.dp) 170.dp else 120.dp)
+                        Spacer(Modifier.height(8.dp))
+                    }
+                    Column(Modifier.weight(1f).fillMaxHeight().verticalScroll(rememberScrollState())) {
+                        Spacer(Modifier.height(10.dp))
+                        corner(Modifier.fillMaxWidth())
+                        listing(Modifier.fillMaxWidth())
+                        privacyLink(Modifier.fillMaxWidth())
                     }
                 }
             } else {
-                LazyVerticalGrid(
-                    columns = GridCells.Fixed(if (maxWidth > 560.dp) 3 else 2),
-                    modifier = Modifier.fillMaxSize().padding(horizontal = 12.dp),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                Column(
+                    Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
-                    item(span = { GridItemSpan(maxLineSpan) }) {
-                        Column(Modifier.fillMaxWidth().padding(top = 16.dp, bottom = 6.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Logo()
-                            profileCard(Modifier.fillMaxWidth())
-                            warning(Modifier.fillMaxWidth())
-                        }
+                    Column(
+                        Modifier.widthIn(max = 600.dp).fillMaxWidth(),
+                        horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        Spacer(Modifier.height(2.dp))
+                        masthead(Modifier.fillMaxWidth())
+                        Logo(Modifier.widthIn(max = 420.dp))
+                        corner(Modifier.fillMaxWidth())
+                        hero(Modifier.fillMaxWidth(), if (screenHeight > 760.dp) 190.dp else 150.dp)
+                        listing(Modifier.fillMaxWidth())
+                        privacyLink(Modifier.fillMaxWidth())
                     }
-                    items(entries) { e -> RetroButton(e.label, { go(e.screen) }, Modifier.fillMaxWidth(), color = e.color, subtitle = e.sub) }
-                    item(span = { GridItemSpan(maxLineSpan) }) { NextBoutShowcase(gp, Modifier.fillMaxWidth().height(190.dp).padding(top = 8.dp)) { go(Screen.Career) } }
-                    item(span = { GridItemSpan(maxLineSpan) }) { privacyLink(Modifier.fillMaxWidth()) }
                 }
             }
         }
         if (privacy) PrivacyDialog { privacy = false }
-    }
-}
-
-/** "YOU vs NEXT OPPONENT" teaser with animated sprites. */
-@Composable
-private fun NextBoutShowcase(gp: com.agorevski.haymaker.game.PlayerProfile?, modifier: Modifier, onClick: () -> Unit) {
-    val next = remember(gp) { gp?.let { com.agorevski.haymaker.game.Career.nextOpponent(it.career) } ?: com.agorevski.haymaker.game.Game.roster.first() }
-    val look = remember(gp) { lookOf(gp) }
-    Row(modifier.clickable(onClick = onClick), verticalAlignment = Alignment.CenterVertically) {
-        com.agorevski.haymaker.ui.art.AnimatedOpponent(look, com.agorevski.haymaker.pixelart.OpponentPose.IDLE, Modifier.weight(1f).fillMaxHeight(), fps = 5f)
-        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Text("NEXT BOUT", color = Retro.Grey, style = MaterialTheme.typography.labelSmall)
-            BlinkingText("VS", Retro.Red, MaterialTheme.typography.headlineMedium)
-            Text(next.name.uppercase(), color = Retro.Yellow, style = MaterialTheme.typography.labelSmall, textAlign = TextAlign.Center, modifier = Modifier.widthIn(max = 120.dp))
-        }
-        com.agorevski.haymaker.ui.art.AnimatedOpponent(next.look, com.agorevski.haymaker.pixelart.OpponentPose.TAUNT, Modifier.weight(1f).fillMaxHeight(), fps = 4f)
     }
 }
 

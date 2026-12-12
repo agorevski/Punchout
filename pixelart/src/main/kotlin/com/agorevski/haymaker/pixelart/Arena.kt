@@ -57,9 +57,11 @@ object Arenas {
         val g = RingGeom(w, h)
         val t = theme(style)
         Backdrops.draw(style, img, g)
+        sceneVignette(img, g.crowdTop)
         val ca = crowdArea(w, h)
         if (ca[3] > 4) ImageOps.blit(img, Crowd.render(style, w, ca[3], 0, 0.2f), 0, ca[1])
         mat(img, g, t, style)
+        sceneVignette(img, g.crowdTop, y0 = max(0, g.farApronY.toInt() - 1), keepEmissive = false)
         ImageOps.blit(img, foreground(style, w, h), 0, 0)
         return img
     }
@@ -86,6 +88,7 @@ object Arenas {
             val y = g.sy(g.ropeH[k], g.zFar)
             val r = max(1.1f, g.f * 0.032f / g.zFar)
             p.part(Ramp.of(t.ropes[k]), dither = 0.05f) { capsule(P(xl, y), P(xr, y), r, r) }
+            p.line(xl + r, y + r + 1f, xr - r, y + r + 1f, Colors.withAlpha(Lighting.SHADOW, 90))
             // rope sheen
             for (x in xl.toInt() + 2 until xr.toInt() - 2 step 6) p.px(x, y - r * 0.4f, Ramp.of(t.ropes[k]).hi)
         }
@@ -99,14 +102,51 @@ object Arenas {
             val padTop = g.sy(g.ropeH[2] + 0.12f, g.zFar); val padBot = g.sy(g.ropeH[0] - 0.12f, g.zFar)
             p.part(Ramp.of(t.pad), rim = 1) { capsule(P(x, padTop + pw), P(x, padBot - pw), pw * 1.5f, pw * 1.5f) }
             p.part(Ramp.of(t.post), dither = 0f) { ellipse(x, yt, pw * 1.1f, pw * 0.8f) }
+            // polished post: key-light sheen down the lit (ring-facing) side
+            val sheen = x - side * pw * 0.35f
+            for (y in (yt + pw).toInt() until (padTop + pw * 0.5f).toInt()) p.px(sheen, y, Ramp.of(t.post).hi)
+            for (y in (padBot - pw).toInt() until (yb - 1f).toInt()) p.px(sheen, y, Ramp.of(t.post).light)
+            // pad catches the overhead light on its upper half
+            p.line(x - side * pw * 0.7f, padTop + pw * 1.2f, x - side * pw * 0.7f, (padTop + padBot) / 2f, Ramp.of(t.pad).hi)
         }
+        sceneVignette(img, g.crowdTop, keepEmissive = false)
         return img
+    }
+
+    /**
+     * Fight-night falloff shared by the arena, crowd strip and foreground so the layers stay consistent: the ring
+     * centre is lit, the frame edges and the ceiling (rows above [ceilingY]) fall into darkness. Bright emissive
+     * pixels (lamps, neon, signs, flash bulbs) can be left glowing to preserve each venue's identity.
+     */
+    internal fun sceneVignette(img: PixelImage, ceilingY: Int, y0: Int = 0, keepEmissive: Boolean = true) {
+        val w = img.width
+        if (w < 8) return
+        val ceil = ceilingY.toFloat()
+        for (y in y0 until img.height) {
+            val top = if (y < ceil) 0.28f * (1f - Lighting.smooth(0f, ceil, y.toFloat())) else 0f
+            for (x in 0 until w) {
+                val u = abs(x + 0.5f - w / 2f) / w
+                val k = top + 0.34f * Lighting.smooth(0.24f, 0.52f, u)
+                if (k <= 0.01f) continue
+                val i = y * w + x
+                val c = img.pixels[i]
+                val a = Colors.alpha(c)
+                if (a == 0) continue
+                val kk = if (keepEmissive) {
+                    val v = max(Colors.red(c), max(Colors.green(c), Colors.blue(c))) / 255f
+                    k * (1f - Lighting.smooth(0.7f, 0.9f, v))
+                } else k
+                if (kk > 0.01f) img.pixels[i] = Colors.lerp(Colors.darken(c, kk), Colors.withAlpha(Lighting.SHADOW, a), kk * 0.25f)
+            }
+        }
     }
 
     private fun mat(img: PixelImage, g: RingGeom, t: ArenaTheme, style: ArenaStyle) {
         val matR = Ramp.of(t.mat)
         val apR = Ramp.of(t.apron); val ap2 = Ramp.of(t.apron2)
         val logoMask = matLogoMask()
+        // painted-on logo is slightly worn into the canvas so it never competes with the fighters' legs
+        val logoInk = Colors.lerp(t.matLogo2, t.mat, 0.12f)
         val w = img.width; val h = img.height
         val y0 = max(0, g.farApronY.toInt() - 1)
         for (y in y0 until h) {
@@ -120,8 +160,9 @@ object Arenas {
                 val inApron = !inMat && ax <= g.R + g.apron && z <= g.zFar + g.apron
                 if (!inMat && !inApron) {
                     if (z > g.zFar + g.apron) continue
-                    // ringside floor
-                    val l = (0.55f + 0.45f * (1f - min(1f, (ax - g.R) / 3f)))
+                    // ringside floor: lit by spill from the ring, with the ring's own shadow hugging the apron
+                    var l = (0.55f + 0.45f * (1f - min(1f, (ax - g.R) / 3f)))
+                    l *= 0.55f + 0.45f * Lighting.smooth(0f, 0.6f, ax - g.R - g.apron)
                     img[x, y] = Colors.lerp(Colors.darken(t.floor, 0.5f), t.floor, l)
                     continue
                 }
@@ -129,14 +170,25 @@ object Arenas {
                     val stripe = ((if (ax > g.R) z else X + 10f) * 2.2f).toInt() % 2 == 0
                     val r = if (stripe) apR else ap2
                     val edge = (ax > g.R && ax - g.R < 0.06f) || (z > g.zFar && z - g.zFar < 0.06f)
-                    img[x, y] = if (edge) r.light else if (Dither.pick(x, y, 0.4f)) r.base else r.shadow
+                    // outer lip of the apron drops away into shadow: reads as the ring's thickness
+                    val lip = ax > g.R + g.apron - 0.07f || z > g.zFar + g.apron - 0.07f
+                    img[x, y] = if (edge) r.light else if (lip) r.deep else if (Dither.pick(x, y, 0.4f)) r.base else r.shadow
                     continue
                 }
                 // lighting: spotlight centred mid-ring, darker toward far edge & sides
                 val lz = (z - g.zFar * 0.55f) / (g.zFar * 0.6f)
                 val lx = X / g.R
-                var light = 1.0f - 0.45f * (lx * lx + lz * lz)
+                var light = 1.06f - 0.52f * (lx * lx + lz * lz)
                 light += 0.12f * (1f - z / g.zFar)
+                // ambient occlusion where the canvas tucks under the ropes
+                val edgeD = min(g.R - ax, g.zFar - z)
+                light -= 0.26f * (1f - Lighting.smooth(0f, 0.5f, edgeD))
+                // soft shadows cast by the three ropes from the overhead rig
+                val px = z / g.f
+                for (k in 0..2) {
+                    val off = 0.1f + g.ropeH[k] * 0.16f
+                    if (abs(g.R - off - ax) < px * 0.9f || abs(g.zFar - off - z) < px * 0.9f) light -= 0.14f
+                }
                 // canvas weave
                 if (((x + y * 3) % 7) == 0) light -= 0.05f
                 var base = t.mat
@@ -149,7 +201,7 @@ object Arenas {
                     else {
                         val mx = ((lu + 0.72f) / 1.44f * logoMask.width).toInt()
                         val my = ((0.26f - lv) / 0.52f * logoMask.height).toInt()
-                        base = if (mx in 0 until logoMask.width && my in 0 until logoMask.height && logoMask[mx, my] != 0) t.matLogo2
+                        base = if (mx in 0 until logoMask.width && my in 0 until logoMask.height && logoMask[mx, my] != 0) logoInk
                         else Colors.lerp(t.mat, t.matLogo, 0.18f)
                     }
                 }
@@ -163,7 +215,6 @@ object Arenas {
                 }
             }
         }
-        // shadow line under far ropes onto the apron edge
     }
 
     private var logoCache: PixelImage? = null
@@ -212,6 +263,7 @@ object Crowd {
             p.px(fx, fy, c); p.px(fx - 1, fy, 0xC0FFF8D0.toInt()); p.px(fx + 1, fy, 0xC0FFF8D0.toInt()); p.px(fx, fy - 1, 0xC0FFF8D0.toInt()); p.px(fx, fy + 1, 0xC0FFF8D0.toInt())
             p.px(fx - 2, fy, 0x60FFF8D0); p.px(fx + 2, fy, 0x60FFF8D0)
         }
+        Arenas.sceneVignette(img, 0)
         return img
     }
 
@@ -247,6 +299,12 @@ object Crowd {
         val hc = shade(hair, k, t.crowdTint)
         val style = (seed ushr 20) % 4
         if (style != 3) p.fillEllipse(x, y - r * 0.45f, r * (if (style == 2) 1.25f else 1.0f), r * (if (style == 2) 0.9f else 0.6f), hc)
+        // ringside rows catch spill from the ring lights on the crown of the head
+        if (depth > 0.55f) {
+            val top = if (style == 2) y - r * 1.3f else if (style != 3) y - r * 1.0f else y - r * 0.95f
+            val spill = Colors.withAlpha(Lighting.KEY, (90 * depth).toInt())
+            p.px(x - 0.5f, top + 0.5f, spill); p.px(x + 0.5f, top + 0.5f, spill)
+        }
         if (depth > 0.5f && r >= 3f) {
             // tiny face: eyes + mouth (open when cheering)
             p.px(x - 1f, y, ol); p.px(x + 1f, y, ol)

@@ -31,6 +31,26 @@ import kotlin.math.min
 import kotlin.math.roundToInt
 import kotlin.math.sin
 
+/** Ringside palette: ink/navy plates, gold = scoreboard/announcer, teal = you, coral = opponent. */
+private object Hud {
+    const val INK = 0xFF070B16.toInt()
+    const val PLATE = 0xE60C1428.toInt()
+    const val PLATE_SOLID = 0xFF0C1428.toInt()
+    const val TRACK = 0xFF1A2442.toInt()
+    const val LINE = 0xFF2C3D6B.toInt()
+    const val GOLD = 0xFFFFC83D.toInt()
+    const val TEAL = 0xFF2EE6C8.toInt()
+    const val CORAL = 0xFFFF7A59.toInt()
+    const val WHITE = 0xFFF4F1E6.toInt()
+    const val SOFT = 0xFFC2CBE6.toInt()
+    const val MUTED = 0xFF8D99BC.toInt()
+    const val DANGER = 0xFFFF4040.toInt()
+    const val SPECIAL = 0xFFFF5CF0.toInt()
+    const val STAMINA = 0xFF6FA8FF.toInt()
+}
+
+private const val LOW_HEALTH = 0.25f
+
 /** Everything the renderer needs for one frame (filled by the game loop; read-only while drawing). */
 class FrameInput {
     var snap: FightSnapshot? = null
@@ -113,7 +133,7 @@ class FightRenderer(private val assets: FightAssets) {
         val c = ensureBuffer(L.w, L.h)
         val snap = f.snap ?: return
         curLayout = L
-        c.drawColor(0xFF0B0B1A.toInt())
+        c.drawColor(Hud.INK)
         if (L.mode == LayoutMode.COMPACT) {
             drawCompactBackground(c, L, f)
         } else {
@@ -233,6 +253,7 @@ class FightRenderer(private val assets: FightAssets) {
         val y = L.playerBaseY - bmp.height + dy
         plCx = x + bmp.width / 2; plTop = y; plH = bmp.height
         sprite.alpha = if (s.phase == FightPhase.INTRO) 255 else 205
+        (assets.playerRim[s.playerPose] ?: assets.playerRim[PlayerPose.IDLE])?.let { c.drawBitmap(frameOf(it, s.playerPoseFrame), x.toFloat(), y.toFloat(), sprite) }
         sprite.colorFilter = if (f.fx.hurt > 0.45f) hurtTint else null
         c.drawBitmap(bmp, x.toFloat(), y.toFloat(), sprite)
         sprite.alpha = 255; sprite.colorFilter = null
@@ -303,27 +324,29 @@ class FightRenderer(private val assets: FightAssets) {
         }
     }
 
+    /**
+     * In-scene cue beside the opponent on the side the attack comes from ("!" + chevrons pointing
+     * at the player; 3 chevrons once it is about to land). Name and dodge text live in the callout.
+     */
     private fun drawTelegraphHint(c: Canvas, L: FightLayout, f: FrameInput, s: FightSnapshot) {
         val t = s.telegraph ?: return
         if (s.phase != FightPhase.FIGHTING) return
         val blink = (f.timeMs / 110) % 2 == 0L
-        val col = if (t.isSignature) 0xFFFF60FF.toInt() else if (t.progress > 0.6f) 0xFFFF4040.toInt() else 0xFFFFD040.toInt()
+        val late = TelegraphHints.isLate(t)
+        val col = if (t.isSignature) Hud.SPECIAL else if (late) Hud.DANGER else Hud.GOLD
         // The opponent's LEFT hand is on screen-right (he faces us).
         val sides = TelegraphHints.incomingScreenSide(t)?.let { intArrayOf(it) } ?: intArrayOf(-1, 1)
         val y = if (t.low) oppTop + (oppH * 0.58f).toInt() else oppTop + (oppH * 0.24f).toInt()
-        val hint = TelegraphHints.dodgeHint(t)
-        val a = (150 + 105 * t.progress).toInt().coerceIn(0, 255)
         for (sd in sides) {
             val x = oppCx + sd * (oppH * 0.42f).toInt()
-            val chevron = if (sd > 0) "<" else ">"
-            if (blink || t.progress < 0.5f) {
-                text.drawCentered(c, "!", x + sd * 10, y - 10, col, 2, outlined = true)
-                text.drawCentered(c, chevron + chevron, x, y + 6, col, 2, outlined = true)
+            val chevrons = if (sd > 0) { if (late) "<<<" else "<<" } else { if (late) ">>>" else ">>" }
+            if (blink || !late || f.reduceFlashing) {
+                text.drawCentered(c, "!", x + sd * 10, y - 10, col, 2, outlined = true, outline = Hud.INK)
+                text.drawCentered(c, chevrons, x, y + 6, col, 2, outlined = true, outline = Hud.INK)
             }
-            if (hint != null && sd == sides[0]) {
-                val hx = (x + sd * 8).coerceIn(L.scene.x + text.width(hint) / 2 + 3, L.scene.right - text.width(hint) / 2 - 3)
-                text.drawCentered(c, hint, hx, y + 24, (a shl 24) or 0xFFFFFF, 1, outlined = true, outline = a shl 24)
-            }
+        }
+        if (L.callout.isEmpty()) TelegraphHints.dodgeHint(t)?.let { hint ->
+            text.drawCentered(c, hint, oppCx, y + 24, Hud.WHITE, 1, outlined = true, outline = Hud.INK)
         }
     }
 
@@ -371,61 +394,137 @@ class FightRenderer(private val assets: FightAssets) {
     // ------------------------------------------------------------------ HUD
 
     private fun drawHud(c: Canvas, L: FightLayout, f: FrameInput, s: FightSnapshot) {
-        val portraitLike = L.playerHud.w < 150 && L.timerBox.h > 30
-        fighterHud(c, L.playerHud, f.playerName.uppercase().take(12), s.player, f.ghostPlayer, alignRight = false, color = 0xFF5CC8FF.toInt())
-        fighterHud(c, L.opponentHud, f.opponent.name.uppercase().substringBefore(' ').take(12), s.opponent, f.ghostOpponent,
-            alignRight = !portraitLike, color = 0xFFFF6060.toInt())
-        // Timer / round / score
-        val tb = L.timerBox
-        panel(c, tb, 0xFFFFD23F.toInt())
-        val secs = ((s.roundTimeLeftMs + 999) / 1000).toInt()
-        val timeStr = "%d:%02d".format(secs / 60, secs % 60)
-        val urgent = s.phase == FightPhase.FIGHTING && secs <= 10 && (f.timeMs / 250) % 2 == 0L
-        text.drawCentered(c, "R${s.round}/${s.maxRounds}", tb.cx, tb.y + 3, 0xFFFFD23F.toInt())
-        text.drawCentered(c, timeStr, tb.cx, tb.y + 12, if (urgent) 0xFFFF4040.toInt() else 0xFFFFFFFF.toInt())
-        if (tb.h > 30) {
-            text.drawCentered(c, "SCORE", tb.cx, tb.y + 23, 0xFF8A8AA8.toInt())
-            text.drawCentered(c, s.score.toString(), tb.cx, tb.y + 32, 0xFFFFFFFF.toInt())
-        } else {
-            val sc = "%06d".format(s.score)
-            text.drawCentered(c, sc, tb.cx, tb.bottom + 3, 0xFFFFFFFF.toInt())
-        }
-        // Combo + tracking status + debug
+        drawScoreboard(c, L, f, s)
         val combo = f.fx.comboCount
         val comboVisible = combo >= 2 && f.fx.comboAgeMs < 1800 && (s.phase == FightPhase.FIGHTING || s.phase == FightPhase.KNOCKDOWN_COUNT)
+        drawCallout(c, L, f, s, comboVisible)
         val info = L.infoPanel
         if (!info.isEmpty()) {
-            panel(c, info, 0xFF3FC1FF.toInt())
+            panel(c, info, Hud.LINE)
             var y = info.y + 4
             trackingStatus(c, info.x + 4, y, f); y += 12
             if (f.externalActive && L.mode == LayoutMode.COMPACT) {
-                for (l in text.wrap("PLAYING ON EXTERNAL DISPLAY", info.w - 8)) { text.draw(c, l, info.x + 4, y, 0xFFFFD23F.toInt()); y += 9 }
+                for (l in text.wrap("PLAYING ON EXTERNAL DISPLAY", info.w - 8)) { text.draw(c, l, info.x + 4, y, Hud.GOLD); y += 9 }
                 y += 3
             }
-            val comboH = comboHeight(combo, small = true)
-            if (comboVisible && y + comboH < info.bottom) {
-                drawCombo(c, info.cx, y + 4, combo, f.fx.comboAgeMs, small = true); y += comboH
-            }
-            if (!comboVisible) for (l in f.statLines) { if (y + 8 > info.bottom - 2) break; text.draw(c, l, info.x + 4, y, 0xFFB0B0D0.toInt()); y += 10 }
-            if (L.mode == LayoutMode.COMPACT) {
-                s.telegraph?.let { t -> TelegraphHints.dodgeHint(t)?.let { h -> text.draw(c, h, info.x + 4, y, 0xFFFF6060.toInt()); y += 10 } }
-            }
+            for (l in f.statLines) { if (y + 8 > info.bottom - 2) break; text.draw(c, l, info.x + 4, y, Hud.SOFT); y += 10 }
             if (f.showDebug) for (l in f.debugLines) { if (y + 8 > info.bottom) break; text.draw(c, l, info.x + 4, y, 0xFF9AE6A0.toInt()); y += 9 }
         } else {
-            if (comboVisible) drawCombo(c, L.scene.right - 52, L.scene.bottom - 44, combo, f.fx.comboAgeMs, small = false)
-            if (!L.skeletonPanel.isEmpty() && f.showSkeleton) trackingStatus(c, L.skeletonPanel.x, L.skeletonPanel.y - 11, f)
-            else if (L.mode == LayoutMode.SCENE_ONLY || !f.showSkeleton) trackingStatus(c, L.playerHud.x, L.h - 12, f)
+            if (comboVisible && !L.calloutOutsideScene) {
+                // Bottom-right, beside (or above) the lower-third callout lane; sized for the pop-in.
+                val ch = (comboBase(combo) + 2) * 7 + 10
+                val halfW = 30
+                var cx = L.safe.right - 52
+                var y = L.scene.bottom - 4 - ch
+                val co = L.callout
+                if (!co.isEmpty() && co.y > L.scene.cy) {
+                    cx = min(max(cx, co.right + halfW + 2), L.safe.right - halfW - 2)
+                    if (cx - halfW < co.right) y = min(y, co.y - 4 - ch)
+                }
+                drawCombo(c, cx, y, combo, f.fx.comboAgeMs)
+            }
+            if (!L.status.isEmpty()) trackingStatus(c, L.status.x, L.status.y, f)
             if (f.showDebug) {
-                var y = L.opponentHud.bottom + 14
+                var y = L.scoreboard.bottom + 4
                 for (l in f.debugLines) { text.drawRight(c, l, L.opponentHud.right, y, 0xFF9AE6A0.toInt()); y += 9 }
             }
         }
         if (!L.skeletonPanel.isEmpty() && (f.showSkeleton || L.mode == LayoutMode.COMPACT)) {
             val sp = L.skeletonPanel
-            fill.color = 0xB0000010.toInt(); c.drawRect(sp.x.toFloat(), sp.y.toFloat(), sp.right.toFloat(), sp.bottom.toFloat(), fill)
+            fill.color = 0xC0050814.toInt(); c.drawRect(sp.x.toFloat(), sp.y.toFloat(), sp.right.toFloat(), sp.bottom.toFloat(), fill)
             stroke.color = trackingColor(f.tracking); c.drawRect(sp.x + 0.5f, sp.y + 0.5f, sp.right - 0.5f, sp.bottom - 0.5f, stroke)
-            if (f.demo) text.draw(c, "DEMO", sp.x + 3, sp.bottom - 10, 0xFFFFD23F.toInt())
+            if (f.demo) text.draw(c, "DEMO", sp.x + 3, sp.bottom - 10, Hud.GOLD)
         }
+    }
+
+    /** Broadcast scoreboard: YOU (teal, left) | round + clock + score (gold) | opponent (coral, right). */
+    private fun drawScoreboard(c: Canvas, L: FightLayout, f: FrameInput, s: FightSnapshot) {
+        val board = L.scoreboard
+        if (L.boardOutsideScene && !board.isEmpty()) {
+            fill.color = Hud.PLATE_SOLID; c.drawRect(board.x.toFloat(), board.y.toFloat(), board.right.toFloat(), board.bottom.toFloat(), fill)
+            fill.color = Hud.GOLD; c.drawRect(board.x.toFloat(), board.bottom - 1f, board.right.toFloat(), board.bottom.toFloat(), fill)
+        }
+        val lowCueColor = if (f.reduceFlashing || (f.timeMs / 300) % 2 == 0L) Hud.WHITE else Hud.DANGER
+        fighterHud(c, L.playerHud, "YOU", f.playerName.uppercase(), s.player, f.ghostPlayer, alignRight = false, accent = Hud.TEAL, lowCueColor = lowCueColor)
+        fighterHud(c, L.opponentHud, null, f.opponent.name.uppercase().substringBefore(' '), s.opponent, f.ghostOpponent,
+            alignRight = true, accent = Hud.CORAL, lowCueColor = lowCueColor)
+
+        val tb = L.timerBox
+        fill.color = Hud.PLATE_SOLID; c.drawRect(tb.x.toFloat(), tb.y.toFloat(), tb.right.toFloat(), tb.bottom.toFloat(), fill)
+        stroke.color = Hud.GOLD; c.drawRect(tb.x + 0.5f, tb.y + 0.5f, tb.right - 0.5f, tb.bottom - 0.5f, stroke)
+        val inner = tb.w - 4
+        val rd = "RD ${s.round}/${s.maxRounds}".let { if (text.width(it) <= inner) it else "R${s.round}/${s.maxRounds}" }
+        text.drawCentered(c, rd, tb.cx, tb.y + 3, Hud.GOLD)
+        val secs = ((s.roundTimeLeftMs + 999) / 1000).toInt()
+        val timeStr = "%d:%02d".format(secs / 60, secs % 60)
+        val urgent = s.phase == FightPhase.FIGHTING && secs <= 10
+        val timeCol = if (urgent && (f.reduceFlashing || (f.timeMs / 250) % 2 == 0L)) Hud.DANGER else Hud.WHITE
+        val ts = if (text.width(timeStr, 2) <= inner && tb.h >= 34) 2 else 1
+        text.drawCentered(c, timeStr, tb.cx, tb.y + 12, timeCol, ts)
+        val score = "%06d".format(s.score)
+        if (tb.h >= 34) text.drawCentered(c, score, tb.cx, tb.bottom - 9, Hud.MUTED)
+        else text.drawCentered(c, score, tb.cx, tb.bottom + 3, Hud.WHITE)
+    }
+
+    /**
+     * Fixed telegraph plate: badge, attack name, text stage (WIND-UP / NOW!), dodge instruction and a
+     * wind-up meter. When nothing is incoming, an always-visible plate shows the combo or a prompt.
+     */
+    private fun drawCallout(c: Canvas, L: FightLayout, f: FrameInput, s: FightSnapshot, comboVisible: Boolean) {
+        val b = L.callout
+        if (b.isEmpty()) return
+        val t = s.telegraph?.takeIf { s.phase == FightPhase.FIGHTING }
+        val always = L.calloutOutsideScene || L.mode == LayoutMode.COMPACT
+        if (t == null) {
+            if (!always) return
+            plate(c, b, Hud.PLATE_SOLID, Hud.LINE)
+            if (comboVisible) {
+                val count = f.fx.comboCount
+                val col = comboColor(count)
+                val num = "$count"
+                val sc = if (f.fx.comboAgeMs < 110) 3 else 2
+                val nw = text.width(num, sc)
+                val x = b.cx - (nw + 6 + text.width("HIT COMBO")) / 2
+                text.drawOutlined(c, num, x, b.cy - sc * 7 / 2, col, sc)
+                text.draw(c, "HIT COMBO", x + nw + 6, b.cy - 3, col)
+            } else if (s.phase == FightPhase.FIGHTING) {
+                text.drawCentered(c, "WATCH HIS GLOVES", b.cx, b.cy - 3, Hud.MUTED)
+            }
+            return
+        }
+        val late = TelegraphHints.isLate(t)
+        val col = when { t.isSignature -> Hud.SPECIAL; late -> Hud.DANGER; else -> Hud.GOLD }
+        val blink = !f.reduceFlashing && (f.timeMs / 110) % 2 == 0L
+        plate(c, b, if (always) Hud.PLATE_SOLID else Hud.PLATE, col)
+        if (late) { stroke.color = col; c.drawRect(b.x + 1.5f, b.y + 1.5f, b.right - 1.5f, b.bottom - 1.5f, stroke) }
+        // "!" badge
+        val badge = IRect(b.x + 3, b.y + 3, 11, b.h - 9)
+        fill.color = if (late && blink) Hud.WHITE else col
+        c.drawRect(badge.x.toFloat(), badge.y.toFloat(), badge.right.toFloat(), badge.bottom.toFloat(), fill)
+        text.draw(c, "!", badge.cx - text.width("!", 2) / 2, badge.cy - 7, Hud.INK, 2, shadow = 0)
+        val x0 = badge.right + 4
+        val x1 = b.right - 4
+        val stage = TelegraphHints.stageLabel(t)
+        val stageW = text.width(stage)
+        text.draw(c, stage, x1 - stageW, b.y + 3, col)
+        text.draw(c, fit(TelegraphHints.calloutTitle(t), x1 - stageW - 6 - x0), x0, b.y + 3, Hud.WHITE)
+        val hint = TelegraphHints.dodgeHint(t) ?: "GUARD UP"
+        val hs = if (text.width(hint, 2) <= x1 - x0) 2 else 1
+        val hintCol = if (late && blink) col else Hud.WHITE
+        val hy = if (hs == 2) b.y + 11 else b.y + 15
+        text.drawCentered(c, fit(hint, x1 - x0, hs), (x0 + x1) / 2, hy, hintCol, hs, outlined = true, outline = Hud.INK)
+        // Wind-up meter.
+        val my = b.bottom - 4
+        fill.color = Hud.TRACK; c.drawRect(x0.toFloat(), my.toFloat(), x1.toFloat(), my + 2f, fill)
+        fill.color = col; c.drawRect(x0.toFloat(), my.toFloat(), x0 + (x1 - x0) * t.progress.coerceIn(0f, 1f), my + 2f, fill)
+    }
+
+    /** Truncates [s] to fit [maxW] logical px (allocates only when it overflows). */
+    private fun fit(s: String, maxW: Int, scale: Int = 1): String {
+        if (text.width(s, scale) <= maxW) return s
+        var e = s.length
+        while (e > 1 && text.width(s.subSequence(0, e), scale) > maxW) e--
+        return s.substring(0, e)
     }
 
     private fun trackingColor(t: TrackingState?) = when (t) {
@@ -441,46 +540,73 @@ class FightRenderer(private val assets: FightAssets) {
         text.draw(c, label, x + 9, y, col)
     }
 
-    private fun comboBase(count: Int, small: Boolean) = when { count >= 6 -> 4; count >= 4 -> 3; else -> 2 } - (if (small) 1 else 0)
+    private fun comboBase(count: Int) = when { count >= 6 -> 4; count >= 4 -> 3; else -> 2 }
 
-    /** Height reserved for [drawCombo] including its pop-in pulse, so following lines never overlap it. */
-    private fun comboHeight(count: Int, small: Boolean) = 4 + (comboBase(count, small) + 2) * 7 + 3 + 9
+    private fun comboColor(count: Int) = when { count >= 8 -> 0xFFFF50E0.toInt(); count >= 6 -> 0xFFFF8030.toInt(); count >= 4 -> Hud.GOLD; else -> Hud.WHITE }
 
-    private fun drawCombo(c: Canvas, cx: Int, y: Int, count: Int, age: Int, small: Boolean) {
-        val base = comboBase(count, small)
+    private fun drawCombo(c: Canvas, cx: Int, y: Int, count: Int, age: Int) {
+        val base = comboBase(count)
         val scale = base + (if (age < 110) 1 else 0)
-        val col = when { count >= 8 -> 0xFFFF50E0.toInt(); count >= 6 -> 0xFFFF8030.toInt(); count >= 4 -> 0xFFFFE040.toInt(); else -> 0xFFFFFFFF.toInt() }
+        val col = comboColor(count)
         text.drawCentered(c, "$count", cx, y, col, scale + 1, outlined = true)
         text.drawCentered(c, "HIT COMBO", cx, y + (scale + 1) * 7 + 3, col, 1, outlined = true)
     }
 
-    private fun panel(c: Canvas, b: IRect, border: Int) {
-        fill.color = 0xC0101028.toInt(); c.drawRect(b.x.toFloat(), b.y.toFloat(), b.right.toFloat(), b.bottom.toFloat(), fill)
+    private fun panel(c: Canvas, b: IRect, border: Int) = plate(c, b, Hud.PLATE, border)
+
+    private fun plate(c: Canvas, b: IRect, bg: Int, border: Int) {
+        fill.color = bg; c.drawRect(b.x.toFloat(), b.y.toFloat(), b.right.toFloat(), b.bottom.toFloat(), fill)
         stroke.color = border; c.drawRect(b.x + 0.5f, b.y + 0.5f, b.right - 0.5f, b.bottom - 0.5f, stroke)
     }
 
-    private fun fighterHud(c: Canvas, b: IRect, name: String, st: FighterStatus, ghost: Float, alignRight: Boolean, color: Int) {
-        panel(c, b, color)
-        val inner = b.w - 6
-        if (alignRight) text.drawRight(c, name, b.right - 3, b.y + 2, color) else text.draw(c, name, b.x + 3, b.y + 2, color)
-        // Knockdown markers this round.
-        for (i in 0 until st.knockdownsThisRound.coerceAtMost(3)) {
-            fill.color = 0xFFFF3030.toInt()
-            val kx = if (alignRight) b.x + 3 + i * 6 else b.right - 8 - i * 6
-            c.drawRect(kx.toFloat(), b.y + 3f, kx + 4f, b.y + 7f, fill)
+    private fun fighterHud(c: Canvas, b: IRect, tag: String?, name: String, st: FighterStatus, ghost: Float, alignRight: Boolean, accent: Int, lowCueColor: Int) {
+        if (b.isEmpty()) return
+        panel(c, b, Hud.LINE)
+        // Identity strip on the outer edge.
+        fill.color = accent
+        if (alignRight) c.drawRect(b.right - 2f, b.y.toFloat(), b.right.toFloat(), b.bottom.toFloat(), fill)
+        else c.drawRect(b.x.toFloat(), b.y.toFloat(), b.x + 2f, b.bottom.toFloat(), fill)
+        val inX = b.x + 4; val inR = b.right - 4
+        val kds = st.knockdownsThisRound.coerceAtMost(3)
+        val pipsW = kds * 6
+        var nameX = inX; var nameR = inR - pipsW
+        if (alignRight) { nameX = inX + pipsW; nameR = inR }
+        if (tag != null) {
+            val tw = text.width(tag) + 4
+            val tx = if (alignRight) nameR - tw else nameX
+            fill.color = accent; c.drawRect(tx.toFloat(), b.y + 2f, (tx + tw).toFloat(), b.y + 11f, fill)
+            text.draw(c, tag, tx + 2, b.y + 3, Hud.INK, 1, shadow = 0)
+            if (alignRight) nameR -= tw + 3 else nameX += tw + 3
+        }
+        val shown = fit(name, nameR - nameX)
+        if (alignRight) text.drawRight(c, shown, nameR, b.y + 3, accent) else text.draw(c, shown, nameX, b.y + 3, accent)
+        // Knockdown pips this round (counted by shape, toward the timer).
+        for (i in 0 until kds) {
+            val kx = if (alignRight) inX + i * 6 else inR - 4 - i * 6
+            fill.color = Hud.INK; c.drawRect(kx - 1f, b.y + 2f, kx + 5f, b.y + 9f, fill)
+            fill.color = Hud.DANGER; c.drawRect(kx.toFloat(), b.y + 3f, kx + 4f, b.y + 8f, fill)
         }
         val hp = (st.health / st.maxHealth).coerceIn(0f, 1f)
         val sp = (st.stamina / st.maxStamina).coerceIn(0f, 1f)
-        val barH = if (b.h >= 22) 7 else 6
-        bar(c, b.x + 3, b.y + 11, inner, barH, hp, ghost.coerceAtLeast(hp), healthColor(hp), alignRight)
-        bar(c, b.x + 3, b.y + 11 + barH + 1, inner, 2, sp, sp, 0xFF40A0FF.toInt(), alignRight)
+        val barW = inR - inX
+        val hpY = b.y + 12
+        val hpH = (b.h - 20).coerceIn(6, 14)
+        bar(c, inX, hpY, barW, hpH, hp, ghost.coerceAtLeast(hp), healthColor(hp, accent), alignRight)
+        val stY = hpY + hpH + 1
+        val stH = min(4, b.bottom - 2 - stY)
+        if (stH >= 2) bar(c, inX, stY, barW, stH, sp, sp, Hud.STAMINA, alignRight)
+        if (hp <= LOW_HEALTH && hpH >= 9) {
+            // Text cue so low health never relies on colour; drawn over the empty end of the bar.
+            val ty = hpY + (hpH - 7) / 2
+            if (alignRight) text.draw(c, "LOW", inX + 2, ty, lowCueColor) else text.drawRight(c, "LOW", inX + barW - 2, ty, lowCueColor)
+        }
     }
 
-    private fun healthColor(f: Float) = when { f > 0.5f -> 0xFF3CE070.toInt(); f > 0.25f -> 0xFFFFD23F.toInt(); else -> 0xFFFF4040.toInt() }
+    private fun healthColor(f: Float, accent: Int) = when { f > 0.5f -> accent; f > LOW_HEALTH -> Hud.GOLD; else -> Hud.DANGER }
 
     private fun bar(c: Canvas, x: Int, y: Int, w: Int, h: Int, v: Float, ghost: Float, color: Int, right: Boolean) {
-        fill.color = 0xFF000000.toInt(); c.drawRect(x.toFloat(), y.toFloat(), (x + w).toFloat(), (y + h).toFloat(), fill)
-        fill.color = 0xFF2A2A40.toInt(); c.drawRect(x + 1f, y + 1f, x + w - 1f, y + h - 1f, fill)
+        fill.color = Hud.INK; c.drawRect(x.toFloat(), y.toFloat(), (x + w).toFloat(), (y + h).toFloat(), fill)
+        fill.color = Hud.TRACK; c.drawRect(x + 1f, y + 1f, x + w - 1f, y + h - 1f, fill)
         val iw = w - 2
         fun seg(frac: Float, col: Int) {
             val pw = (iw * frac).roundToInt()
@@ -489,7 +615,7 @@ class FightRenderer(private val assets: FightAssets) {
             if (right) c.drawRect((x + 1 + iw - pw).toFloat(), y + 1f, (x + 1 + iw).toFloat(), y + h - 1f, fill)
             else c.drawRect(x + 1f, y + 1f, (x + 1 + pw).toFloat(), y + h - 1f, fill)
         }
-        if (ghost > v) seg(ghost, 0xFFFFFFFF.toInt())
+        if (ghost > v) seg(ghost, Hud.WHITE)
         seg(v, color)
         if (h >= 5) { // highlight line
             val pw = (iw * v).roundToInt()
@@ -503,7 +629,7 @@ class FightRenderer(private val assets: FightAssets) {
 
     private fun drawCompactBackground(c: Canvas, L: FightLayout, f: FrameInput) {
         for (i in 0 until L.h step 4) {
-            fill.color = if ((i / 4) % 2 == 0) 0xFF0E0E22.toInt() else 0xFF0B0B1A.toInt()
+            fill.color = if ((i / 4) % 2 == 0) 0xFF0B1224.toInt() else Hud.INK
             c.drawRect(0f, i.toFloat(), L.w.toFloat(), (i + 4).toFloat(), fill)
         }
     }
@@ -613,7 +739,7 @@ class FightRenderer(private val assets: FightAssets) {
         val headerH = if (portrait) 64 * portraitScale + 12 + 58 else max(76, 64 * portraitScale + 14)
         val ph = min(L.h - 8, headerH + intro.size * 9 + 14 + scout.size * 9 + 20)
         val box = IRect(L.w / 2 - pw / 2 + slide, max(4, L.h / 2 - ph / 2), pw, ph)
-        fill.color = 0xF0101028.toInt(); c.drawRect(box.x.toFloat(), box.y.toFloat(), box.right.toFloat(), box.bottom.toFloat(), fill)
+        fill.color = 0xF00C1428.toInt(); c.drawRect(box.x.toFloat(), box.y.toFloat(), box.right.toFloat(), box.bottom.toFloat(), fill)
         stroke.color = 0xFFFFD23F.toInt(); c.drawRect(box.x + 0.5f, box.y + 0.5f, box.right - 0.5f, box.bottom - 0.5f, stroke)
         stroke.color = 0xFFE63946.toInt(); c.drawRect(box.x + 2.5f, box.y + 2.5f, box.right - 2.5f, box.bottom - 2.5f, stroke)
         val pSize = 64 * portraitScale

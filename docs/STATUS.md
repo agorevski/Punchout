@@ -34,6 +34,20 @@ Test device: Pixel 8 Pro via `adb connect 192.168.50.243:42259` (Android SDK 37)
 | 3 | device QA (agent 98725624) on Pixel 8 Pro + fixes | sonnet/opus | DONE (see "Device QA" below) |
 | 3 | final docs (agent 1a9f1223)/README/status | haiku | DONE |
 
+## Android fight-night redesign — 2026-12-12
+- Reworked the title and main menu as a fight card, with a featured career bout, Arcade/Training listings, larger
+  touch targets and separate scrollable columns in landscape. Updated the adaptive launcher and themed icon.
+- Reframed the fight around a mirrored scoreboard and timed, text-based attack cues. The ring, ropes and gloves
+  have new lighting and shadows. Camera input, combat rules and save format are unchanged.
+- Debug APK built; 51 app and 21 pixel-art unit tests passed. Both Android instrumentation tests passed on the
+  physical Pixel 8 Pro (Android 17 / API 37), including menu navigation in short windows at 1.5x font scale.
+- Installed with ADB using `-r` (no profile wipe). On the phone: title to main menu to Career; portrait and
+  landscape menus; rotation during a synthetic exhibition with live camera/GPU inference; pause, resume,
+  KO, result and Continue. The render log reported 60 fps in both orientations during device checks.
+  No human punched in this test; real-person recognition accuracy and latency remain unmeasured.
+- Android lint still reports 12 errors in unchanged code: eight haptics API-level reports, two Compose
+  `produceState` reports in PixelArtViews and two state reads in CareerScreen/TrainingScreen.
+
 ## Build status
 - Contracts compile (`./gradlew :game:compileKotlin :audio:compileKotlin`).
 - 2026-11-13 (device QA): `./gradlew :motion:test :game:test :pixelart:test :audio:test :app:testDebugUnitTest :app:assembleDebug` green.

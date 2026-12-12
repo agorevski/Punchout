@@ -9,6 +9,17 @@ import com.agorevski.haymaker.motion.Hand
  * moving to the player's own left, which is screen-left (the player is seen from behind).
  */
 object TelegraphHints {
+    /** Wind-up progress after which the attack is about to land. */
+    const val LATE = 0.6f
+
+    fun isLate(t: Telegraph): Boolean = t.progress > LATE
+
+    /** Callout headline; signature attacks are named as such, not only coloured differently. */
+    fun calloutTitle(t: Telegraph): String = (if (t.isSignature) "SPECIAL " else "") + t.attackName.uppercase()
+
+    /** Text stage so urgency never relies on colour alone. */
+    fun stageLabel(t: Telegraph): String = if (isLate(t)) "NOW!" else "WIND-UP"
+
     /** Screen side (+1 right, -1 left) the attack comes from; null = both/centre. */
     fun incomingScreenSide(t: Telegraph): Int? = when (t.side) { Hand.LEFT -> 1; Hand.RIGHT -> -1; null -> null }
 

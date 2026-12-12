@@ -28,7 +28,9 @@ Haymaker is an original game and contains no Nintendo or Punch-Out!! material.
 - **Chiptune music and SFX** synthesized at runtime, haptic feedback, and an over-the-top ring **announcer** using the
   device's offline text-to-speech voice (silent if none is installed).
 - **External display** support: show the fight on a TV/monitor while the phone shows a compact HUD and your skeleton.
-- **Portrait and landscape** layouts, with rotation handled live.
+- **Phone-first fight card:** see your next career opponent, enter Arcade or head to Training from one program.
+- **Portrait and landscape** layouts rotate live. The clock stays between the two health bars; attack warnings
+  show the opponent's wind-up and when to move, without relying on colour alone.
 - **Tracking-pause fairness**: if the camera loses you, the fight pauses instead of punishing you.
 
 ## How to play

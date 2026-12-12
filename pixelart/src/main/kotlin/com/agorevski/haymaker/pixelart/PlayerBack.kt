@@ -20,6 +20,7 @@ class PlayerBack(val look: BoxerLook) {
         p.ox = W / 2f - b.cx
         p.oy = H * 0.80f - b.waistY
         val j = Rig.solve(b, pose)
+        p.fallTop = j.waist.y + p.oy; p.fallBottom = H.toFloat(); p.fallAmount = 0.2f
         if (look.accessory == Accessory.CAPE) cape(p, j)
         for (i in 0..1) if (!pose.front[i]) arm(p, j, pose, i)
         legs(p, j)
@@ -36,6 +37,7 @@ class PlayerBack(val look: BoxerLook) {
             val a = (pose.stars * 30.0 + k * 120.0) * Math.PI / 180
             Effects.drawStar(p, j.head.x + kotlin.math.cos(a).toFloat() * b.headRx * 1.4f, j.head.y - b.headRy * 1.1f + kotlin.math.sin(a).toFloat() * 3f, 3f, 0xFFFFE040.toInt())
         }
+        Lighting.rim(img, amount = 0.42f, sideAmount = 0.24f, sideBelow = (j.waist.y + p.oy).toInt())
         return img
     }
 
@@ -179,13 +181,15 @@ class PlayerBack(val look: BoxerLook) {
     /** Glove seen from behind: knuckles away from us, cuff & laces toward us. */
     private fun backGlove(p: Painter, hand: P, gr: Float, toEl: P, sg: Float) {
         val inward = P(-sg, 0f)
-        p.part(st.gloves, rim = 1, dither = 0.07f) {
-            ellipse(hand.x, hand.y, gr, gr * 1.05f)
+        p.shadeEllipse(hand.x + gr * 0.3f, hand.y + gr * 0.42f, gr * 1.02f, gr * 1.06f, Lighting.CAST)
+        p.part(st.gloves, rim = 1, dither = 0.07f, falloff = false) {
+            ellipse(hand.x, hand.y, gr, gr * 1.05f).bias(0.06f)
             ellipse(hand + inward * (gr * 0.7f) + toEl * (gr * 0.15f), gr * 0.36f, gr * 0.48f).bias(0.05f)
         }
+        p.curve(P(hand.x - gr * 0.66f, hand.y + gr * 0.05f), P(hand.x - gr * 0.66f, hand.y - gr * 0.66f), P(hand.x + gr * 0.05f, hand.y - gr * 0.74f), st.gloves.light, clip = true)
         val ca = hand + toEl * (gr * 0.78f)
         val cb = hand + toEl * (gr * 1.08f)
-        p.part(st.cuff, dither = 0f) { capsule(ca, cb, gr * 0.5f, gr * 0.46f) }
+        p.part(st.cuff, dither = 0f, falloff = false) { capsule(ca, cb, gr * 0.5f, gr * 0.46f) }
         // laces
         val n = toEl.perp()
         val m = ca.lerp(cb, 0.5f)

@@ -17,7 +17,12 @@ class FrontBoxer(val look: BoxerLook, val b: Build = Build.of(look.body)) {
     fun render(pose: Pose): PixelImage {
         val img = PixelImage(b.w, b.h)
         val p = Painter(img)
-        if (pose.lying > 0f) drawLying(p, pose) else drawStanding(p, pose)
+        if (pose.lying > 0f) drawLying(p, pose) else {
+            // overhead ring lights: legs fall into shadow, gloves stay hero-lit
+            p.fallTop = b.waistY + pose.crouch; p.fallBottom = b.groundY; p.fallAmount = 0.28f
+            drawStanding(p, pose)
+        }
+        Lighting.rim(img, sideBelow = (b.waistY + pose.crouch).toInt())
         if (pose.aura) {
             ImageOps.outline(img, 0xFFFFF0A0.toInt())
             ImageOps.outline(img, 0xC0FFA020.toInt())
@@ -27,10 +32,7 @@ class FrontBoxer(val look: BoxerLook, val b: Build = Build.of(look.body)) {
         val sx = if (pose.lying > 0f) b.cx + pose.dx else Rig.solve(b, pose).hip.x
         val srx = if (pose.lying > 0f) b.shoulderHalf * 1.8f else b.hipHalf * 1.7f + abs(pose.lean) * 0.3f
         val sy = if (pose.lying > 0f) b.groundY - 5f else b.groundY - 1f
-        for (y in (sy - 3).toInt()..(sy + 3).toInt()) for (x in (sx - srx).toInt()..(sx + srx).toInt()) {
-            val u = (x + 0.5f - sx) / srx; val v = (y + 0.5f - sy) / 2.6f
-            if (u * u + v * v <= 1f && x in 0 until b.w && y in 0 until b.h && img[x, y] == 0) img[x, y] = 0x50000000
-        }
+        Lighting.groundShadow(img, sx, sy, srx, 2.6f)
         return img
     }
 
@@ -321,12 +323,14 @@ class FrontBoxer(val look: BoxerLook, val b: Build = Build.of(look.body)) {
             }
             return
         }
+        // glove casts a shadow down-right onto whatever it overlaps (body, face, other arm)
+        p.shadeEllipse(hand.x + gr * 0.3f, hand.y + gr * 0.42f, gr * 1.02f, gr * 1.06f, Lighting.CAST)
         // cuff
         val cuffA = hand + toEl * (gr * 0.7f)
         val cuffB = hand + toEl * (gr * 1.15f)
-        if (view != GloveView.FIST) p.part(st.cuff, dither = 0f) { capsule(cuffA, cuffB, gr * 0.62f, gr * 0.55f) }
-        p.part(st.gloves, rim = 1, dither = 0.07f) {
-            ellipse(hand.x, hand.y, gr, gr * 1.05f)
+        if (view != GloveView.FIST) p.part(st.cuff, dither = 0f, falloff = false) { capsule(cuffA, cuffB, gr * 0.62f, gr * 0.55f) }
+        p.part(st.gloves, rim = 1, dither = 0.07f, falloff = false) {
+            ellipse(hand.x, hand.y, gr, gr * 1.05f).bias(0.06f)
             when (view) {
                 GloveView.GUARD -> ellipse(hand + inward * (gr * 0.72f) + toEl * (gr * 0.2f), gr * 0.38f, gr * 0.5f).bias(0.05f)
                 GloveView.FIST -> ellipse(hand + inward * (gr * 0.55f) + P(0f, gr * 0.42f), gr * 0.45f, gr * 0.36f).bias(0.05f)
@@ -347,6 +351,8 @@ class FrontBoxer(val look: BoxerLook, val b: Build = Build.of(look.body)) {
             }
             GloveView.PALM_DOWN -> p.curve(P(hand.x - gr * 0.7f, hand.y + gr * 0.1f), P(hand.x, hand.y + gr * 0.4f), P(hand.x + gr * 0.7f, hand.y + gr * 0.1f), dk, clip = true)
         }
+        // glossy leather: specular arc along the lit upper-left shoulder of the glove
+        p.curve(P(hand.x - gr * 0.66f, hand.y + gr * 0.05f), P(hand.x - gr * 0.66f, hand.y - gr * 0.66f), P(hand.x + gr * 0.05f, hand.y - gr * 0.74f), st.gloves.light, clip = true)
         // specular
         val hx = hand.x - gr * 0.45f; val hy = hand.y - gr * 0.5f
         p.px(hx, hy, st.gloves.hi); p.px(hx + 1, hy, st.gloves.hi); p.px(hx, hy + 1, st.gloves.hi)

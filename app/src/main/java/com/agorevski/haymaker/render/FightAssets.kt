@@ -15,6 +15,18 @@ import java.util.concurrent.Executors
 
 fun PixelImage.toBitmap(): Bitmap = Bitmap.createBitmap(pixels, width, height, Bitmap.Config.ARGB_8888)
 
+/** 1-px ring of [color] around the solid pixels of [img] (the sprite itself left transparent). */
+fun outlineOnly(img: PixelImage, color: Int): PixelImage {
+    val w = img.width; val h = img.height; val src = img.pixels
+    val out = PixelImage(w, h)
+    fun solid(x: Int, y: Int) = x in 0 until w && y in 0 until h && (src[y * w + x] ushr 24) >= 0x80
+    for (y in 0 until h) for (x in 0 until w) {
+        if (solid(x, y)) continue
+        if (solid(x - 1, y) || solid(x + 1, y) || solid(x, y - 1) || solid(x, y + 1)) out.pixels[y * w + x] = color
+    }
+    return out
+}
+
 /** Arena layers pre-rendered for one logical scene size. */
 class SceneLayers(
     val w: Int, val h: Int,
@@ -36,6 +48,7 @@ class FightAssets(
     val arenaStyle: ArenaStyle,
 ) {
     companion object {
+        const val PLAYER_RIM = 0xFF06231F.toInt()
         val CROWD_LEVELS = floatArrayOf(0.15f, 0.55f, 1f)
         val EFFECTS = listOf("spark", "star", "sweat", "pow", "bam", "ko", "tko", "block", "whoosh", "combo", "flash", "dust")
         private val sceneExecutor = Executors.newSingleThreadExecutor { r -> Thread(r, "haymaker-scene").apply { priority = Thread.MIN_PRIORITY } }
@@ -43,6 +56,8 @@ class FightAssets(
 
     val opponent = EnumMap<OpponentPose, Array<Bitmap>>(OpponentPose::class.java)
     val player = EnumMap<PlayerPose, Array<Bitmap>>(PlayerPose::class.java)
+    /** Dark rim per player frame, drawn under the player so he reads apart from the opponent. */
+    val playerRim = EnumMap<PlayerPose, Array<Bitmap>>(PlayerPose::class.java)
     lateinit var referee: Array<Bitmap>; private set
     val effects = HashMap<String, Array<Bitmap>>()
     lateinit var opponentPortrait: Bitmap; private set
@@ -66,7 +81,9 @@ class FightAssets(
             step()
         }
         for (p in PlayerPose.entries) {
-            player[p] = Array(sf.playerFrameCount(p).coerceAtLeast(1)) { sf.player(playerLook, p, it).toBitmap() }
+            val imgs = Array(sf.playerFrameCount(p).coerceAtLeast(1)) { sf.player(playerLook, p, it) }
+            player[p] = Array(imgs.size) { imgs[it].toBitmap() }
+            playerRim[p] = Array(imgs.size) { outlineOnly(imgs[it], PLAYER_RIM).toBitmap() }
             step()
         }
         referee = Array(sf.refereeFrameCount().coerceAtLeast(1)) { sf.referee(it).toBitmap() }; step()

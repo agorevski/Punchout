@@ -1,10 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Original simple pixel boxing-glove icon. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp" android:height="108dp"
-    android:viewportWidth="27" android:viewportHeight="27">
-    <path android:fillColor="#FFE63946" android:pathData="M9,7h8v1h2v2h1v6h-1v2h-2v1h-8v-1h-1v-3h-1v-5h1v-2h1z" />
-    <path android:fillColor="#FFFFFFFF" android:pathData="M9,19h8v2h-8z" />
-    <path android:fillColor="#FFFF8A90" android:pathData="M10,9h3v1h-3z" />
-    <path android:fillColor="#FFB02030" android:pathData="M8,13h3v1h-3z" />
+    android:viewportWidth="32" android:viewportHeight="32">
+    <path android:fillColor="#D38A35" android:pathData="M9,19V12H10V10H12V8H20V9H22V11H23V15H22V17H20V19H18V21H11V19Z" />
+    <path android:fillColor="#F4BE58" android:pathData="M10,16V12H11V10H13V9H19V10H21V12H22V14H20V15H16V17H12V16Z" />
+    <path android:fillColor="#FFF1C8" android:pathData="M12,12V10H18V11H14V12Z" />
+    <path android:fillColor="#714731" android:pathData="M13,18V16H15V14H20V15H16V17H15V18Z" />
+    <path android:fillColor="#52D5CD" android:pathData="M10,21H18V23H17V25H10V24H9V22H10Z" />
+    <path android:fillColor="#C5F6E8" android:pathData="M10,21H18V22H10Z" />
 </vector>

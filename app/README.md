@@ -27,8 +27,10 @@ Package `com.agorevski.haymaker`. Build: `./gradlew :app:assembleDebug` (unit te
   `haymaker-game` thread paced by its own Choreographer (60 fps cap), `MotionFeed` (TrackingHub events delivered exactly
   once, `null` when no new update), `FxSystem`, audio/haptics/announcer cues (`FightCues`).
 - `FightRenderer` draws into a low-res buffer (`FightLayout`: integer scale, short side ≈180 px, e.g. 428x192 on the
-  Pixel 8 Pro) and upscales nearest-neighbour; landscape = classic arcade HUD, portrait = stacked bars / scene / camera
-  + stats panel. Skeleton is drawn at native resolution. `RenderMetrics.stats` publishes fps/frame time/quality level.
+  Pixel 8 Pro) and upscales nearest-neighbour. Portrait stacks a mirrored scoreboard, ring, attack callout and
+  tracking/stats panels. Wide screens overlay the scoreboard and place the attack cue beside the player if space
+  permits; short portrait windows fall back to the overlay layout. The skeleton is drawn at native resolution.
+  `RenderMetrics.stats` publishes fps/frame time/quality level.
 - External display: `ExternalDisplayController` shows a `Presentation` (scene + HUD) on any presentation display when
   `settings.externalDisplay`; the phone switches to a compact HUD + large skeleton. Test with
   `adb shell settings put global overlay_display_devices 1280x720/320` (clear with `settings delete global overlay_display_devices`).

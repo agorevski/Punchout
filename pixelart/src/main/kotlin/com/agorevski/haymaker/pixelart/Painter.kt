@@ -149,6 +149,11 @@ class Painter(val img: PixelImage) {
     var thLight = 0.70f
     var thHi = 0.88f
 
+    /** Overhead key light falloff: light drops by [fallAmount] from [fallTop] to [fallBottom] (image y). */
+    var fallTop = 0f
+    var fallBottom = 1f
+    var fallAmount = 0f
+
     fun part(
         ramp: Ramp,
         outline: Boolean = true,
@@ -157,12 +162,15 @@ class Painter(val img: PixelImage) {
         rim: Int = 0,
         outlineColor: Int = 0,
         minShade: Int = 1,
+        falloff: Boolean = true,
         build: PartBuilder.() -> Unit,
     ) {
         val pb = PartBuilder().apply(build)
         if (pb.shapes.isEmpty()) return
         stamp++
         coveredN = 0
+        val fall = if (falloff) fallAmount else 0f
+        val fallSpan = max(1f, fallBottom - fallTop)
         for (s in pb.shapes) {
             val x0 = max(0, floor(s.minX + ox).toInt())
             val y0 = max(0, floor(s.minY + oy).toInt())
@@ -176,7 +184,8 @@ class Painter(val img: PixelImage) {
                     val i = y * w + x
                     if (blend == Blend.CLIP && Colors.alpha(img.pixels[i]) == 0) continue
                     if (blend == Blend.BEHIND && Colors.alpha(img.pixels[i]) != 0) continue
-                    val l = if (!s.flat.isNaN()) s.flat else (tmp[0] * lx + tmp[1] * ly + tmp[2] * lz) + s.bias
+                    var l = if (!s.flat.isNaN()) s.flat else (tmp[0] * lx + tmp[1] * ly + tmp[2] * lz) + s.bias
+                    if (fall != 0f && s.flat.isNaN()) l -= fall * ((y + 0.5f - fallTop) / fallSpan).coerceIn(0f, 1f)
                     if (stampBuf[i] != stamp) { stampBuf[i] = stamp; covered[coveredN++] = i }
                     lightBuf[i] = l
                 }
@@ -283,6 +292,21 @@ class Painter(val img: PixelImage) {
         for (y in y0..y1) for (x in x0..x1) {
             val u = (x + 0.5f - cx) / rx; val v = (y + 0.5f - cy) / ry
             if (u * u + v * v <= 1f) px(x, y, c)
+        }
+    }
+
+    /** Multiplies already-opaque pixels inside an ellipse by colour [mul] (cast/contact shadows keep their hue). */
+    fun shadeEllipse(cx: Float, cy: Float, rx: Float, ry: Float, mul: Int) {
+        val ex = cx + ox; val ey = cy + oy
+        val x0 = max(0, floor(ex - rx).toInt()); val x1 = min(w - 1, ceil(ex + rx).toInt())
+        val y0 = max(0, floor(ey - ry).toInt()); val y1 = min(h - 1, ceil(ey + ry).toInt())
+        val mr = Colors.red(mul); val mg = Colors.green(mul); val mb = Colors.blue(mul)
+        for (y in y0..y1) for (x in x0..x1) {
+            val u = (x + 0.5f - ex) / rx; val v = (y + 0.5f - ey) / ry
+            if (u * u + v * v > 1f) continue
+            val i = y * w + x
+            val src = img.pixels[i]
+            if (Colors.alpha(src) == 255) img.pixels[i] = Colors.rgb(Colors.red(src) * mr / 255, Colors.green(src) * mg / 255, Colors.blue(src) * mb / 255)
         }
     }
 
